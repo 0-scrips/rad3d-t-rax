@@ -1,0 +1,3352 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>RADLAB // Laboratório de Física das Radiações e Radiologia</title>
+  <meta name="description" content="Simulador 3D interativo de física das radiações e radiologia: geração de raios X, interações fotoelétrica e Compton, grade antidifusora e detector digital." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet" />
+  <script async src="https://ga.jspm.io/npm:es-module-shims@1.8.2/dist/es-module-shims.js"></script>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body class="mob-tab-console">
+  <div id="scene"></div>
+  <div id="xrayVignette"></div>
+
+  <!-- ================= TOP BAR ================= -->
+  <header id="topbar">
+    <div class="brand">RADLAB<span>//</span>SIM-X <small>Física das Radiações</small></div>
+    <nav id="cams">
+      <button class="cam-btn" data-cam="0" id="cam1"><b>Câmera 1: Interior da Ampola (Geração)</b><small>Cátodo, filamento e ânodo giratório</small></button>
+      <button class="cam-btn" data-cam="1" id="cam2"><b>Câmera 2: Interação no Paciente (Fotoelétrico/Compton)</b><small>Atenuação em tecido mole e osso</small></button>
+      <button class="cam-btn active" data-cam="2" id="cam3"><b>Câmera 3: Visão Geral da Sala</b><small>Ampola, paciente, grade e detector</small></button>
+      <button class="clean-view-btn" id="btnCleanView" title="Ocultar/Mostrar Painéis Laterais (Atalho: Tecla H)"><b>👁️ Visão Limpa</b><small>Atalho: Tecla H</small></button>
+      <button class="clean-view-btn" id="btnLiteMode" title="Desativa pós-processamento Bloom e limita PixelRatio para máxima fluidez em notebooks"><b>⚡ Modo Leve</b><small>Notebook / Sem Bloom</small></button>
+    </nav>
+    <div class="clock"><span id="xrayOn">☢ RAIOS X</span><span id="clock">--:--:--</span></div>
+  </header>
+
+  <!-- ================= LEFT: MESA DE COMANDO (ORGANIZADA EM 2 ABAS) ================= -->
+  <aside id="console" class="panel">
+    <h2><span class="tag">CTRL</span> Mesa de Comando Radiológico</h2>
+
+    <div class="panel-tabs" id="consoleTabs">
+      <button type="button" class="panel-tab active" data-tab="tabTech">⚡ Técnica &amp; Disparo</button>
+      <button type="button" class="panel-tab" data-tab="tabPos">📐 Posicionamento &amp; Colim.</button>
+    </div>
+
+    <!-- ABA 1: TÉCNICA & DISPARO (visível por padrão) -->
+    <div id="tabTech" class="tab-pane active">
+      <div class="status-row">
+        <div id="statusLed" class="led"></div>
+        <div>
+          <div id="statusText">STANDBY</div>
+          <div id="statusSub">Filamento em corrente de repouso</div>
+        </div>
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-head"><label>Incidência Torácica (Bontrager Cap. 2)</label><output id="regOut" style="font-size:11.5px;">Tórax PA</output></div>
+        <div class="reg-grid" id="regionSeg">
+          <button type="button" data-region="thorax_pa" class="active">
+            <b>Tórax PA (Posteroanterior)</b>
+            <small>180 cm · 115 kVp · 4 mAs (10 ms)</small>
+          </button>
+          <button type="button" data-region="thorax_lat">
+            <b>Tórax Perfil (Lateral Esq.)</b>
+            <small>180 cm · 120 kVp · 10 mAs (25 ms)</small>
+          </button>
+        </div>
+        <button type="button" id="btnPresetTech" class="rc-lock-btn active" title="Aplica automaticamente os parâmetros clínicos padrão da Incidência Torácica selecionada">
+          <span>Aplicar Técnica Padrão</span>
+          <i id="presetTechSummary">115kV · 400mA · 4mAs (10ms)</i>
+        </button>
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-head"><label>Cenário Clínico / Erros de Exame (Modo Aula)</label><output id="scenarioOut" style="font-size:10.5px;color:var(--green);">Padrão Ouro</output></div>
+        <div class="scenario-grid" id="clinicalScenarioSeg">
+          <button type="button" class="scen-btn active-ok" data-scenario="standard">
+            ✅ Exame Padrão
+            <small>2ª Inspiração · 180 cm · Ombros Rodados</small>
+          </button>
+          <button type="button" class="scen-btn" data-scenario="err_exp">
+            ❌ Erro 1: Sem 2ª Inspiração
+            <small>Expiração · 7–8 Costelas · Base Opaca</small>
+          </button>
+          <button type="button" class="scen-btn" id="btnScenErr2" data-scenario="err_supine">
+            ❌ Erro 2: Tórax AP Deitado
+            <small>Mesa AP 100 cm · Expansão Visceral</small>
+          </button>
+          <button type="button" class="scen-btn" id="btnScenErr3" data-scenario="err_scap">
+            ❌ Erro 3: Braços Soltos + Queixo Baixo
+            <small>Escápulas nos Pulmões + Mento nos Ápices</small>
+          </button>
+        </div>
+        <div id="clinicalScenarioInfo" class="scen-banner ok">
+          <b>Exame Padrão (Bontrager):</b> 2ª inspiração profunda (10–11 costelas posteriores), paciente ortostático a 180 cm no Bucky Mural, peito encostado no receptor e mãos no quadril com ombros rodados para frente.
+        </div>
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-head"><label for="kvp">Tensão do Tubo (kVp)</label><output id="kvpOut">115</output></div>
+        <input type="range" id="kvp" min="40" max="125" step="1" value="115" />
+        <div class="scale"><span>40 kVp (Fotoelétrico)</span><span>penetração / contraste</span><span>125 kVp (Compton)</span></div>
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-head"><label for="maSlider">Estação de Corrente (mA)</label><output id="maOut">400 mA</output></div>
+        <input type="range" id="maSlider" min="0" max="7" step="1" value="5" />
+        <div class="ma-pills" id="maPills">
+          <button type="button" class="ma-pill" data-ma="50">50</button>
+          <button type="button" class="ma-pill" data-ma="100">100</button>
+          <button type="button" class="ma-pill" data-ma="150">150</button>
+          <button type="button" class="ma-pill" data-ma="200">200</button>
+          <button type="button" class="ma-pill" data-ma="300">300</button>
+          <button type="button" class="ma-pill active" data-ma="400">400</button>
+          <button type="button" class="ma-pill" data-ma="500">500</button>
+          <button type="button" class="ma-pill" data-ma="600">600</button>
+        </div>
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-head"><label for="mas">Carga (mAs) &amp; Tempo (t = mAs / mA)</label><output id="masOut">4 mAs</output></div>
+        <input type="range" id="mas" min="1" max="100" step="1" value="4" />
+        <div class="scale"><span>1 mAs (Dose Baixa)</span><span>quantidade de fótons</span><span>100 mAs (Dose Alta)</span></div>
+        <div class="mas-formula-box" title="Equação viva da carga elétrica: mAs = mA × s">
+          <span class="eq-tag">mAs = mA × s</span>
+          <span id="masFormulaLive">400 mA × 0,010 s (<b>10 ms</b>) = <b>4,0 mAs</b></span>
+        </div>
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-head"><label>Ponto Focal (mm + Limite mA)</label><output id="focusOut" style="font-size:13px;">1,2 mm (300–600 mA)</output></div>
+        <div class="focus-dual-seg" id="focusSeg">
+          <button type="button" data-focus="fine">
+            <b>Foco Fino · 0,6 mm</b>
+            <small>≤ 200 mA · Alta Nitidez</small>
+          </button>
+          <button type="button" data-focus="coarse" class="active">
+            <b>Foco Grosso · 1,2 mm</b>
+            <small>300–600 mA · Alta Carga</small>
+          </button>
+        </div>
+      </div>
+
+      <div class="readouts">
+        <div><span>Corrente</span><b id="rMA">400 mA</b></div>
+        <div><span>Tempo Exp.</span><b id="rTime">10 ms</b></div>
+        <div><span>Carga térmica</span><b id="rHU">644 HU</b></div>
+        <div><span>Ē do feixe</span><b id="rEmean">-- keV</b></div>
+      </div>
+
+      <button id="btnPrep" class="big-btn prep">
+        <span class="k">1º ESTÁGIO</span>
+        <span class="t">1º Estágio: Aquecer Filamento (Prep)</span>
+        <span class="bar"><i id="prepBar"></i></span>
+      </button>
+      <button id="btnExpose" class="big-btn expose" disabled>
+        <span class="k">2º ESTÁGIO</span>
+        <span class="t">2º Estágio: Disparar Raios X</span>
+        <span class="bar"><i id="expBar"></i></span>
+      </button>
+
+      <div class="heat">
+        <div class="ctrl-head"><label>Calor acumulado no ânodo</label><output id="heatOut">0 %</output></div>
+        <div class="heat-bar"><i id="heatBar"></i></div>
+        <div class="mini-row"><span>Rotor: <b id="rpm">0</b> rpm</span><span>Filamento: <b id="filT">--</b> K</span></div>
+        <div class="mini-row" style="margin-top:5px; padding-top:5px; border-top:1px dotted rgba(0,229,255,0.18);">
+          <span>Temp. do Óleo: <b id="oilTempOut" style="color:var(--amber);">28 °C</b></span>
+          <span>Fole: <b id="bellowsOut" style="color:var(--cyan);">Normal (0%)</b></span>
+        </div>
+      </div>
+
+      <div class="hint">Atalhos: <kbd>P</kbd> Prep · <kbd>Espaço</kbd> Disparo · <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> Câmeras · <kbd>H</kbd> Visão Limpa</div>
+    </div>
+
+    <!-- ABA 2: POSICIONAMENTO & COLIMAÇÃO -->
+    <div id="tabPos" class="tab-pane">
+      <div class="ctrl">
+        <div class="ctrl-head"><label>Seletor de Receptor</label><output id="recOut" style="font-size:12px;">Mural 90°</output></div>
+        <div class="seg" id="receptorSeg">
+          <button type="button" data-receptor="table" style="font-size:9.5px; padding:7px 4px; letter-spacing:.05em;">Mesa Bucky (Vertical 0°)</button>
+          <button type="button" data-receptor="wall" class="active" style="font-size:9.5px; padding:7px 4px; letter-spacing:.05em;">Bucky Mural (Horiz. 90°)</button>
+        </div>
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-head" style="align-items:center;">
+          <label for="tubeAngle">Angulação do Cabeçote</label>
+          <div class="angle-fine-btns" title="Ajuste fino de posicionamento">
+            <button type="button" class="angle-fine-btn" id="btnAngMinus1">-1°</button>
+            <button type="button" class="angle-fine-btn" id="btnAngZero">0°</button>
+            <button type="button" class="angle-fine-btn" id="btnAngPlus1">+1°</button>
+          </div>
+          <output id="angleOut">+90°</output>
+        </div>
+        <input type="range" id="tubeAngle" min="-45" max="110" step="0.5" value="90" />
+        <div class="scale"><span>-45° Oblíquo</span><span>0° Mesa · +90° Mural</span><span>+110° Cefál.</span></div>
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-head"><label for="tubePos">Posição Longitudinal do Tubo</label><output id="tubePosOut">+43 cm</output></div>
+        <input type="range" id="tubePos" min="-95" max="95" step="1" value="43" />
+        <div class="scale"><span>-95 cm (Pés)</span><span>Trilho / Bucky</span><span>+95 cm (Crânio)</span></div>
+        <button type="button" id="btnLockRC" class="rc-lock-btn">
+          <span>Travar RC no Centro Anatômico</span>
+          <i id="lockRCState">OFF</i>
+        </button>
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-head"><label for="sid">DFoFi / SID (Dist. Foco-Filme)</label><output id="sidOut">180 cm</output></div>
+        <input type="range" id="sid" min="100" max="180" step="1" value="180" />
+        <div class="scale"><span>100 cm (Mesa Padrão)</span><span>Lei 1/d² &amp; Magnif.</span><span>180 cm (Tórax PA)</span></div>
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-head"><label for="colX">Colimação Longitudinal (X)</label><output id="colXOut">35 cm</output></div>
+        <input type="range" id="colX" min="8" max="43" step="1" value="35" />
+        <div class="scale"><span>8 cm (Foco)</span><span>Lâminas X</span><span>43 cm (Máx)</span></div>
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-head"><label for="colZ">Colimação Transversal (Z)</label><output id="colZOut">43 cm</output></div>
+        <input type="range" id="colZ" min="8" max="43" step="1" value="43" />
+        <div class="scale"><span>8 cm (Foco)</span><span>Lâminas Z</span><span>43 cm (Máx)</span></div>
+        <button type="button" id="btnAutoCol" class="rc-lock-btn active" title="Ajusta automaticamente a abertura ideal para a incidência torácica ativa (Princípio ALARA)">
+          <span>Auto-Colimar Região (ALARA)</span>
+          <i id="autoColOut">35×43 cm</i>
+        </button>
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-head"><label>Grade Antidifusora (10:1)</label><output id="gridOut">Ligada</output></div>
+        <button id="btnGrid" class="big-btn" style="color:var(--cyan); border-color:var(--line-strong); background:rgba(0,229,255,0.12); padding:8px 12px; margin-bottom:8px;">
+          <span class="k">BUCKY / COLIMAÇÃO SECUNDÁRIA</span>
+          <span class="t" id="btnGridText" style="margin:2px 0 0;">Grade Antidifusora: LIGADA</span>
+        </button>
+      </div>
+
+      <div class="toggles">
+        <label class="switch"><input type="checkbox" id="gridToggle" checked /><i></i>Grade antidifusora (10:1)</label>
+        <label class="switch"><input type="checkbox" id="labelToggle" checked /><i></i>Rótulos técnicos 3D</label>
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-head"><label for="speed">Velocidade da simulação</label><output id="speedOut">1,00×</output></div>
+        <input type="range" id="speed" min="0.05" max="1" step="0.05" value="1" />
+      </div>
+    </div>
+  </aside>
+
+  <!-- ================= RIGHT: TELEMETRIA & MÓDULOS EDUCATIVOS (ORGANIZADO EM 2 ABAS) ================= -->
+  <aside id="telemetry" class="panel">
+    <h2><span class="tag">DATA</span> Telemetria &amp; Qualidade</h2>
+
+    <div class="panel-tabs" id="telemetryTabs">
+      <button type="button" class="panel-tab active" data-tab="tabImg">🩻 Imagem &amp; Qualidade</button>
+      <button type="button" class="panel-tab" data-tab="tabPhys">📊 Física &amp; Espectro</button>
+    </div>
+
+    <!-- ABA 1 DIREITA: IMAGEM & QUALIDADE (visível por padrão) -->
+    <div id="tabImg" class="tab-pane active">
+      <!-- MÓDULO 1: PREVIEW RADIOGRÁFICO DIGITAL + AVALIAÇÃO DIAGNÓSTICA CONTEXTUAL -->
+      <section>
+        <h3>Preview Radiográfico Digital <small id="prevBadge">Avaliação Torácica PA</small></h3>
+        <div id="previewWrap">
+          <canvas id="previewCanvas" width="260" height="260"></canvas>
+          <div id="detOverlay"></div>
+        </div>
+
+        <!-- Indicador Contextual: Qualidade Diagnóstica Torácica (0% a 100%) -->
+        <div class="frac-box">
+          <div class="frac-head">
+            <span id="fracTitleOut">Qualidade Diagnóstica Torácica (0% a 100%)</span>
+            <b id="fracPctOut" style="color:var(--amber)">--%</b>
+          </div>
+          <div class="frac-track"><div id="barFracDet" class="frac-fill"></div></div>
+          <div id="fracDiagMsg" class="frac-msg">—</div>
+        </div>
+
+        <div id="previewTags"></div>
+        <div id="diMsg" class="di-msg">—</div>
+        <div class="kv" style="margin-top:6px;">
+          <div><span>EI (Índice Exp.)</span><b id="rEI">--</b></div>
+          <div><span>DI (Desvio Dose)</span><b id="rDI">--</b></div>
+          <div><span>Contraste ósseo</span><b id="rCon">--</b></div>
+          <div><span>Espalhada/Prim.</span><b id="rSPR">--</b></div>
+        </div>
+      </section>
+
+      <!-- MÓDULO 2 RESUMIDO: FOTOELÉTRICO VS COMPTON & GEOMETRIA -->
+      <section style="margin-bottom:0;">
+        <h3>Balanço Fotoelétrico vs. Compton <small id="physKvpInfo">115 kVp</small></h3>
+        <div class="phys-bars" style="margin-bottom:0;">
+          <div class="pbar-row">
+            <div class="pbar-head"><span style="color:#ffd700">● Efeito Fotoelétrico (∝ Z³/E³)</span><b id="theoPE" style="color:#ffd700">50%</b></div>
+            <div class="pbar-track"><div id="barTheoPE" class="pbar-fill pe"></div></div>
+          </div>
+          <div class="pbar-row">
+            <div class="pbar-head"><span style="color:#ff2a4b">● Efeito Compton (Espalhamento)</span><b id="theoCO" style="color:#ff2a4b">50%</b></div>
+            <div class="pbar-track"><div id="barTheoCO" class="pbar-fill co"></div></div>
+          </div>
+          <div style="font-size:10.5px; color:var(--muted); line-height:1.35;" id="theoDesc">—</div>
+
+          <div style="border-top:1px dashed var(--line); padding-top:7px; margin-top:2px; display:grid; gap:6px;">
+            <div class="pbar-row">
+              <div class="pbar-head"><span style="color:#00e5ff">● Intensidade (Lei 1/d² · DFoFi)</span><b id="invSqOut" style="color:#00e5ff">100,0%</b></div>
+              <div class="pbar-track"><div id="barInvSq" class="pbar-fill" style="background:linear-gradient(90deg,#006b8f,#00e5ff); box-shadow:0 0 8px #00e5ff; width:100%;"></div></div>
+            </div>
+            <div class="pbar-row">
+              <div class="pbar-head"><span style="color:#39ff9f">● Magnificação Geométrica (M)</span><b id="magOut" style="color:#39ff9f">1,16× (+16,3%)</b></div>
+              <div class="pbar-track"><div id="barMag" class="pbar-fill" style="background:linear-gradient(90deg,#128052,#39ff9f); box-shadow:0 0 8px #39ff9f; width:65%;"></div></div>
+            </div>
+            <div style="font-size:10.5px; color:var(--muted); line-height:1.35;" id="geoDesc">—</div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ABA 2 DIREITA: FÍSICA & ESPECTRO -->
+    <div id="tabPhys" class="tab-pane">
+      <section>
+        <h3>Espectro de Kramers <small id="specInfo">W · 2,5 mm Al</small></h3>
+        <canvas id="spectrum" width="560" height="210"></canvas>
+      </section>
+
+      <section>
+        <h3>Destino dos Fótons (Monte Carlo · 100%)</h3>
+        <div class="stats">
+          <div><i style="background:#29b6ff"></i><span>Emitidos (Total Bruto)</span><b id="sEmit">100% (0)</b></div>
+          <div><i style="background:#00e5ff"></i><span>Barrados no Filtro (2,5 mm Al)</span><b id="sFL">0,0%</b></div>
+          <div><i style="background:#ffd700"></i><span>Absorção Fotoelétrica (Paciente)</span><b id="sPE">0,0%</b></div>
+          <div><i style="background:#ff7b00"></i><span>Retidos na Grade Antidifusora</span><b id="sGR">0,0%</b></div>
+          <div><i style="background:#ff2a4b"></i><span>Dispersos Fora / Fuga (Compton)</span><b id="sCO">0,0%</b></div>
+          <div><i style="background:#39ff9f"></i><span>Detectados no Receptor DR</span><b id="sDT">0,0%</b></div>
+        </div>
+        <div class="mc-stack-bar" title="Distribuição percentual fechando 100% dos fótons emitidos pelo tubo">
+          <div id="barStackFL"></div><div id="barStackPE"></div><div id="barStackGR"></div><div id="barStackCO"></div><div id="barStackDT"></div>
+        </div>
+        <div class="ratio"><div id="ratioPE"></div><div id="ratioCO"></div></div>
+        <div class="ratio-lbl"><span>PE tecidual <b id="pctPE">0%</b></span><span id="peBone">Ca (osso): --</span><span>Compton tecidual <b id="pctCO">0%</b></span></div>
+      </section>
+
+      <section>
+        <h3>Enciclopédia Radiológica <small>clique para abrir</small></h3>
+        <div class="edu-grid">
+          <button class="edu-btn" data-topic="thermionic"><span>Emissão Termiônica</span><i>ⓘ</i></button>
+          <button class="edu-btn" data-topic="brems"><span>Freamento (Bremsstrahlung)</span><i>ⓘ</i></button>
+          <button class="edu-btn" data-topic="char"><span>Radiação Característica</span><i>ⓘ</i></button>
+          <button class="edu-btn" data-topic="heel"><span>Efeito Anódico</span><i>ⓘ</i></button>
+          <button class="edu-btn" data-topic="pe"><span>Efeito Fotoelétrico</span><i>ⓘ</i></button>
+          <button class="edu-btn" data-topic="compton"><span>Efeito Compton</span><i>ⓘ</i></button>
+        </div>
+      </section>
+
+      <section style="margin-bottom:0;">
+        <h3>Registro de eventos</h3>
+        <ul id="log"></ul>
+      </section>
+    </div>
+  </aside>
+
+  <!-- ================= MODAL EDUCATIVO (POP-UP) ================= -->
+  <div id="eduModalBackdrop">
+    <div id="eduModal">
+      <div class="modal-head">
+        <h3 id="eduModalTitle">Conceito Físico</h3>
+        <button id="eduModalClose">FECHAR ✕</button>
+      </div>
+      <div id="eduModalBody"></div>
+    </div>
+  </div>
+
+  <!-- ================= INFO BOX ================= -->
+  <div id="infobox" class="panel">
+    <div class="info-head">
+      <h3 id="infoTitle">Visão Geral da Sala</h3>
+      <button id="infoToggle" title="Recolher">▾</button>
+    </div>
+    <div id="infoBody">
+      <p id="infoText"></p>
+      <div class="legend">
+        <span><i style="background:#29b6ff"></i><b>Transmissão Direta (Fótons Azuis)</b>: atravessam reto → áreas escuras</span>
+        <span><i style="background:#ffd700"></i><b>Efeito Fotoelétrico (Dourado)</b>: absorção total no Ca do osso + fotoelétron → sombra branca</span>
+        <span><i style="background:#ff2a4b"></i><b>Efeito Compton (Fótons Vermelhos)</b>: espalhamento oblíquo + elétron Compton (<b style="color:#5dff8a">verde</b>)</span>
+        <span><i style="background:#ff7b00"></i><b>Grade Antidifusora</b>: bloqueia fótons vermelhos inclinados</span>
+        <span><i style="background:#00e5ff"></i><b>Filtro de Al</b>: barra baixa energia</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MINI-PREVIEW PiP & NAVEGAÇÃO MOBILE (< 768px) ================= -->
+  <div id="mobilePip" title="Toque para ampliar a radiografia em Raio-X & Física">
+    <canvas id="mobilePipCanvas" width="260" height="260"></canvas>
+    <div class="pip-bar">
+      <span id="mobilePipReg">PA</span>
+      <b id="mobilePipQual">--%</b>
+    </div>
+  </div>
+  <nav id="mobileNav" aria-label="Navegação Mobile">
+    <button type="button" class="mnav-btn active" data-mnav="console" id="mnavConsole">🎛️ Comando</button>
+    <button type="button" class="mnav-btn" data-mnav="scene" id="mnavScene">🎥 Sala 3D</button>
+    <button type="button" class="mnav-btn" data-mnav="telemetry" id="mnavTelemetry">🩻 Raio-X &amp; Física</button>
+  </nav>
+
+  <!-- ================= APLICAÇÃO 2D/UI SÍNCRONA + ENGINE 3D ASSÍNCRONA ================= -->
+  <script src="./radlab-physics.js"></script>
+  <script>
+    /* =====================================================================
+       RADLAB // SIM-X — UI Síncrona + Motor 3D Three.js r160
+       Física 2D, constantes e renderização radiográfica em ./radlab-physics.js
+       ===================================================================== */
+    const {
+      SCENE_CM_PER_UNIT, TUBE_SCALE, ANODE_X, ANODE_R, ANODE_BEVEL, TRACK_R, FS_LOCAL_X,
+      DET_Y, SID_TABLE_UNITS, SID_WALL_UNITS, WALL_GRID_X, WALL_DET_X, TUBE_Y,
+      PATIENT, BONE, GRID_Y, DET_HALF, TABLE_LEN_UNITS, FLOOR_Y, FOOT_PLAT_Y, PAT_STAND_CY, CEIL_Y,
+      UNIT_CM, HEAT_CAP, GRID_ACCEPT, PHOTON_SPEED, CUT_START, CUT_LEN, FILTER_LOCAL_DIST,
+      MA_STATIONS, REGION_DEFS, SCENARIO_INFO, EDU_TOPICS,
+      clamp, rand, fmt, degToRad, heel, normalizeScenario, getMa, createInitialState, resetStats, muAt,
+      createPhysicsRuntime,
+    } = window.RadLabPhysics;
+
+    const $ = (id) => document.getElementById(id);
+    const state = createInitialState();
+    const mA = () => getMa(state);
+    let WB_REC_Y = PAT_STAND_CY + REGION_DEFS.thorax_pa.localX;
+
+    // Ponte segura entre o núcleo síncrono 2D/UI e o motor 3D WebGL assíncrono
+    const engine3d = {
+      ready: false,
+      bodyPostureGroup: null,
+      _patLocal: null,
+      detTex: null,
+      strips: null,
+      wbStrips: null,
+      atomsGroup: null,
+      goCam: null,
+      syncLabelVisibility: null,
+      applyLiteMode: null,
+    };
+
+    const phys = createPhysicsRuntime({ state, engine3d });
+    function __build3DStage1(THREE, addons, FS) {
+      const { OrbitControls, CSS2DRenderer, CSS2DObject, EffectComposer, RenderPass, UnrealBloomPass, OutputPass, RoomEnvironment } = addons;
+      const container = $('scene');
+      const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(state.liteMode ? Math.min(window.devicePixelRatio, 1.25) : Math.min(window.devicePixelRatio, 2));
+      renderer.setSize(innerWidth, innerHeight);
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 0.9;
+      container.appendChild(renderer.domElement);
+
+    const labelRenderer = new CSS2DRenderer();
+    labelRenderer.setSize(innerWidth, innerHeight);
+    labelRenderer.domElement.className = 'label-layer';
+    container.appendChild(labelRenderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x03070d);
+    scene.fog = new THREE.FogExp2(0x03070d, 0.018);
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromScene(new RoomEnvironment(renderer), 0.04).texture;
+
+    const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.04, 250);
+    camera.position.set(11, 5.2, 16);
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.08;
+    controls.target.set(2.2, 2.0, 0);
+    controls.maxDistance = 45;
+    controls.minDistance = 0.45;
+
+    const composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+    const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.32, 0.35, 0.6);
+    composer.addPass(bloom);
+    composer.addPass(new OutputPass());
+
+    /* ---------- luzes ---------- */
+    scene.add(new THREE.HemisphereLight(0x5fb4ff, 0x0a0f18, 0.65));
+    const keyLight = new THREE.DirectionalLight(0xcfeaff, 1.15);
+    keyLight.position.set(6, 14, 9);
+    scene.add(keyLight);
+    const rimA = new THREE.PointLight(0x00e5ff, 28, 30, 2); rimA.position.set(-7, 8, -4); scene.add(rimA);
+    const rimB = new THREE.PointLight(0x7a5cff, 22, 30, 2); rimB.position.set(8, 2, -5); scene.add(rimB);
+    const filamentLight = new THREE.PointLight(0xff5e14, 0, 0.6, 2); scene.add(filamentLight);
+    const focalLight = new THREE.PointLight(0xff6b2b, 0, 0.9, 2); focalLight.position.copy(FS).add(new THREE.Vector3(-0.05, -0.03, 0)); scene.add(focalLight);
+
+    /* ============================ TEXTURAS ============================ */
+    function makeGlowTexture() {
+      const c = document.createElement('canvas'); c.width = c.height = 64;
+      const g = c.getContext('2d');
+      const grd = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+      grd.addColorStop(0, 'rgba(255,255,255,1)');
+      grd.addColorStop(0.22, 'rgba(255,255,255,0.85)');
+      grd.addColorStop(0.55, 'rgba(255,255,255,0.18)');
+      grd.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = grd; g.fillRect(0, 0, 64, 64);
+      return new THREE.CanvasTexture(c);
+    }
+    function makeStripeTexture(base, stripe, n = 24) {
+      const c = document.createElement('canvas'); c.width = 512; c.height = 16;
+      const g = c.getContext('2d');
+      g.fillStyle = base; g.fillRect(0, 0, 512, 16);
+      for (let i = 0; i < n; i++) {
+        g.fillStyle = stripe; g.globalAlpha = 0.25 + 0.5 * ((i * 37) % 7) / 7;
+        g.fillRect(i * (512 / n), 0, 512 / n * 0.35, 16);
+      }
+      const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace;
+      return t;
+    }
+    const glowTex = makeGlowTexture();
+
+    /* ============================ MATERIAIS ============================ */
+    const M = {
+      // Contorno translúcido sutil nas bordas do vidro (opacity: 0.12, depthWrite: false, sem brilho especular central)
+      glass: new THREE.MeshPhysicalMaterial({ color: 0x6fb8d6, metalness: 0, roughness: 1.0, clearcoat: 0, reflectivity: 0, envMapIntensity: 0, transparent: true, opacity: 0.12, side: THREE.DoubleSide, depthWrite: false }),
+      // Óleo Mineral Isolante discreto (#7a5c18), opacity 0.14 (frio) a 0.24 (quente), emissiveIntensity: 0 (sem bloom/ofuscamento)
+      oil: new THREE.MeshPhysicalMaterial({ color: 0x7a5c18, emissive: 0x000000, emissiveIntensity: 0, metalness: 0, roughness: 0.75, ior: 1.47, reflectivity: 0.08, clearcoat: 0, envMapIntensity: 0.04, transparent: true, opacity: 0.14, side: THREE.DoubleSide, depthWrite: false }),
+      oilSection: new THREE.MeshPhysicalMaterial({ color: 0x7a5c18, emissive: 0x000000, emissiveIntensity: 0, metalness: 0, roughness: 0.80, ior: 1.47, clearcoat: 0, envMapIntensity: 0.04, transparent: true, opacity: 0.14, side: THREE.DoubleSide, depthWrite: false }),
+      // Corpo traseiro do cabeçote blindado (cúpula) fosco interno (sem reflexo especular branco no centro) e parede frontal
+      housing: new THREE.MeshStandardMaterial({ color: 0x101924, metalness: 0.25, roughness: 0.88, envMapIntensity: 0.08, transparent: true, opacity: 0.88, side: THREE.DoubleSide }),
+      housingFront: new THREE.MeshStandardMaterial({ color: 0x182635, metalness: 0.35, roughness: 0.72, envMapIntensity: 0.12, transparent: true, opacity: 0.84, side: THREE.DoubleSide, depthWrite: false }),
+      nickel: new THREE.MeshPhysicalMaterial({ color: 0xcfc8b8, metalness: 0.96, roughness: 0.18, clearcoat: 0.6, clearcoatRoughness: 0.12, side: THREE.DoubleSide }),
+      moly: new THREE.MeshStandardMaterial({ color: 0x66707a, metalness: 0.92, roughness: 0.32, emissive: 0x000000, emissiveIntensity: 0 }),
+      tungsten: new THREE.MeshPhysicalMaterial({ color: 0xc2c7cf, metalness: 0.96, roughness: 0.22, clearcoat: 0.4, map: makeStripeTexture('#c8ccd2', '#3a3f46', 30), emissive: 0x000000, emissiveIntensity: 0, side: THREE.DoubleSide }),
+      copper: new THREE.MeshPhysicalMaterial({ color: 0xd9824e, metalness: 0.96, roughness: 0.22, clearcoat: 0.5, clearcoatRoughness: 0.15, emissive: 0x000000, emissiveIntensity: 0 }),
+      copperRotor: new THREE.MeshPhysicalMaterial({ color: 0xd9824e, metalness: 0.95, roughness: 0.25, clearcoat: 0.4, map: makeStripeTexture('#e0915c', '#5a2a10', 16), emissive: 0x000000, emissiveIntensity: 0 }),
+      aluminum: new THREE.MeshPhysicalMaterial({ color: 0xbfeaff, metalness: 0.72, roughness: 0.15, clearcoat: 1, transparent: true, opacity: 0.65, emissive: 0x083848, emissiveIntensity: 0.35, side: THREE.DoubleSide }),
+      metalDark: new THREE.MeshStandardMaterial({ color: 0x2a3644, metalness: 0.88, roughness: 0.34 }),
+      metalLight: new THREE.MeshPhysicalMaterial({ color: 0x5c6f82, metalness: 0.85, roughness: 0.26, clearcoat: 0.35 }),
+      lead: new THREE.MeshStandardMaterial({ color: 0x59606a, metalness: 0.8, roughness: 0.38 }),
+      soft: new THREE.MeshPhysicalMaterial({ color: 0xff8f86, roughness: 0.5, metalness: 0, transparent: true, opacity: 0.2, side: THREE.DoubleSide, depthWrite: false, emissive: 0x3a0a08, emissiveIntensity: 0.3 }),
+      bone: new THREE.MeshPhysicalMaterial({ color: 0xf3e8cf, roughness: 0.42, metalness: 0.05, transparent: true, opacity: 0.62, emissive: 0x2a2010, emissiveIntensity: 0.25, clearcoat: 0.5 }),
+      marrow: new THREE.MeshStandardMaterial({ color: 0x8a1f24, roughness: 0.7, metalness: 0.05, transparent: true, opacity: 0.8 }),
+      carbon: new THREE.MeshPhysicalMaterial({ color: 0x121922, metalness: 0.45, roughness: 0.38, clearcoat: 0.55, transparent: true, opacity: 0.55, depthWrite: false }),
+    };
+    const lineMat = (color, opacity = 0.6) => new THREE.LineBasicMaterial({ color, transparent: true, opacity });
+
+    /* ============================ RÓTULOS ============================ */
+    const labels = [];
+    function addLabel(parent, html, pos, cls = '', group = 'all') {
+      const div = document.createElement('div');
+      div.className = 'label3d ' + cls;
+      div.innerHTML = html;
+      const obj = new CSS2DObject(div);
+      obj.position.copy(pos);
+      obj.userData.group = group;
+      parent.add(obj);
+      labels.push(obj);
+      return obj;
+    }
+
+    /* ============================ HELPERS DE GEOMETRIA ============================ */
+    const Z_AXIS = new THREE.Vector3(0, 0, 1);
+    /** Sólido de revolução em torno do eixo X, com corte transversal (abertura voltada para +z). */
+    function cutLathe(profile, material, edgeColor = 0x00e5ff, edgeOpacity = 0.6, segs = 96, cut = true) {
+      const pts = profile.map(([r, h]) => new THREE.Vector2(r, h));
+      const geo = cut ? new THREE.LatheGeometry(pts, segs, CUT_START, CUT_LEN) : new THREE.LatheGeometry(pts, segs);
+      geo.rotateZ(-Math.PI / 2);
+      const grp = new THREE.Group();
+      grp.add(new THREE.Mesh(geo, material));
+      if (cut && edgeColor !== null) {
+        for (const phi of [CUT_START, CUT_START + CUT_LEN]) {
+          const arr = pts.map((p) => new THREE.Vector3(p.x * Math.sin(phi), p.y, p.x * Math.cos(phi)).applyAxisAngle(Z_AXIS, -Math.PI / 2));
+          grp.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(arr), lineMat(edgeColor, edgeOpacity)));
+        }
+      }
+      return grp;
+    }
+    class Helix extends THREE.Curve {
+      constructor(len, r, turns) { super(); this.len = len; this.r = r; this.turns = turns; }
+      getPoint(t, target = new THREE.Vector3()) {
+        const a = t * this.turns * Math.PI * 2;
+        return target.set(this.r * Math.cos(a), this.r * Math.sin(a), (t - 0.5) * this.len);
+      }
+    }
+    function edges(mesh, color = 0x00e5ff, opacity = 0.5) {
+      const l = new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry, 20), lineMat(color, opacity));
+      l.position.copy(mesh.position); l.rotation.copy(mesh.rotation); l.scale.copy(mesh.scale);
+      return l;
+    }
+
+    /* =====================================================================
+       ÁREA 1 — CONJUNTO ARTICULADO DO CABEÇOTE (PIVÔ NO PONTO FOCAL FS)
+                Gira no eixo Z (-45° a +90°) e translada com o DFoFi (100 a 180 cm)
+       ===================================================================== */
+    const headAssembly = new THREE.Group();
+    headAssembly.position.copy(FS);
+    scene.add(headAssembly);
+
+    const tube = new THREE.Group();
+    tube.scale.setScalar(TUBE_SCALE);
+    // Posiciona a ampola/cabeçote de modo que o Ponto Focal fique exatamente na origem (0,0,0) de headAssembly
+    tube.position.set(-FS_LOCAL_X * TUBE_SCALE, TRACK_R * TUBE_SCALE, 0);
+    headAssembly.add(tube);
+
+    // 1. Envelope de vidro pirex/borossilicato (vácuo): fundo escuro profundo (#040810) totalmente limpo no interior
+    //    para contraste máximo aos elétrons e fótons, com contorno translúcido sutil apenas nas bordas (opacity: 0.12, sem reflexo central)
+    const glassProfile = [[0.001, -3.55], [0.32, -3.55], [0.38, -3.3], [0.55, -3.08], [1.12, -2.7], [1.42, -2.2], [1.42, 2.45], [1.12, 2.95], [0.62, 3.2], [0.6, 4.25], [0.001, 4.35]];
+    const glassPts = glassProfile.map(([r, h]) => new THREE.Vector2(r, h));
+    // Fundo escuro profundo (#040810) na parede interna traseira da câmara de vácuo (elimina qualquer brilho de fundo entre Cátodo e Ânodo)
+    const vacBackPts = glassProfile.map(([r, h]) => new THREE.Vector2(r * 0.985, h));
+    const vacBackGeo = new THREE.LatheGeometry(vacBackPts, 72, Math.PI * 0.56, Math.PI * 0.88);
+    vacBackGeo.rotateZ(-Math.PI / 2);
+    const vacuumBackdrop = new THREE.Mesh(vacBackGeo, new THREE.MeshBasicMaterial({ color: 0x040810, side: THREE.DoubleSide }));
+    tube.add(vacuumBackdrop);
+
+    // Bordas translúcidas sutis do vidro apenas nas calotas superior e inferior + linhas de contorno em corte (sem parede central ofuscante)
+    const glassRimGroup = new THREE.Group();
+    for (const [pStart, pLen] of [[CUT_START, Math.PI * 0.24], [CUT_START + CUT_LEN - Math.PI * 0.24, Math.PI * 0.24]]) {
+      const gRim = new THREE.LatheGeometry(glassPts, 48, pStart, pLen);
+      gRim.rotateZ(-Math.PI / 2);
+      glassRimGroup.add(new THREE.Mesh(gRim, M.glass));
+    }
+    for (const phi of [CUT_START, CUT_START + CUT_LEN]) {
+      const arr = glassPts.map((p) => new THREE.Vector3(p.x * Math.sin(phi), p.y, p.x * Math.cos(phi)).applyAxisAngle(Z_AXIS, -Math.PI / 2));
+      glassRimGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(arr), lineMat(0x6fd4ff, 0.52)));
+    }
+    tube.add(glassRimGroup);
+
+    // 1b. Banho de Óleo Mineral Isolante (Dielétrico) RESTRITO ÀS BORDAS EM CORTE LONGITUDINAL:
+    //     Renderizado exclusivamente nas cavidades periféricas em corte (faixa superior junto ao Fole de Expansão,
+    //     faixa inferior e extremidades externas ao bulbo de vidro), sem passar na frente nem atrás da área central da ampola.
+    const oilAnnularProfile = [
+      [0.01, -3.86], [1.66, -3.86], [1.78, -3.72], [1.78, 4.42], [1.64, 4.54], [0.01, 4.54],
+      [0.01, 4.37], [0.63, 4.27], [0.65, 3.20], [1.15, 2.95], [1.45, 2.45],
+      [1.45, -2.20], [1.15, -2.70], [0.58, -3.08], [0.41, -3.30], [0.35, -3.56], [0.01, -3.56], [0.01, -3.86]
+    ];
+    const oilAnnularPts = oilAnnularProfile.map(([r, h]) => new THREE.Vector2(r, h));
+    const oilBathGroup = new THREE.Group();
+    // Apenas duas faixas periféricas estreitas em arco no topo (junto ao Fole) e na base (nunca atrás nem na frente do centro da ampola)
+    const OIL_ARC = Math.PI * 0.20;
+    for (const [phiStart, phiEdge] of [
+      [CUT_START, CUT_START],
+      [CUT_START + CUT_LEN - OIL_ARC, CUT_START + CUT_LEN]
+    ]) {
+      const stripGeo = new THREE.LatheGeometry(oilAnnularPts, 48, phiStart, OIL_ARC);
+      stripGeo.rotateZ(-Math.PI / 2);
+      oilBathGroup.add(new THREE.Mesh(stripGeo, M.oil));
+      const edgeArr = oilAnnularPts.map((p) => new THREE.Vector3(p.x * Math.sin(phiEdge), p.y, p.x * Math.cos(phiEdge)).applyAxisAngle(Z_AXIS, -Math.PI / 2));
+      oilBathGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(edgeArr), lineMat(0x9a7422, 0.35)));
+    }
+    // Faces planas de seção transversal do óleo restritas às bordas superior e inferior do corte
+    const oilShape2D = new THREE.Shape();
+    oilAnnularProfile.forEach(([r, h], idx) => {
+      if (idx === 0) oilShape2D.moveTo(h, r);
+      else oilShape2D.lineTo(h, r);
+    });
+    const oilCapGeo = new THREE.ShapeGeometry(oilShape2D);
+    for (const phi of [CUT_START, CUT_START + CUT_LEN]) {
+      const capMesh = new THREE.Mesh(oilCapGeo, M.oilSection);
+      capMesh.rotation.x = -(phi - Math.PI / 2);
+      oilBathGroup.add(capMesh);
+    }
+    tube.add(oilBathGroup);
+
+    // 1c. Fole de Expansão do Óleo (cilindro sanfonado na lateral interna esquerda do cabeçote que se comprime/dilata com a temperatura)
+    const oilBellowsGroup = new THREE.Group();
+    oilBellowsGroup.position.set(-3.26, 1.12, -0.18);
+    tube.add(oilBellowsGroup);
+    // Flange fixo na parede lateral esquerda interna do cabeçote
+    const bellowsFlange = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.08, 48), M.metalDark);
+    bellowsFlange.rotation.z = Math.PI / 2;
+    bellowsFlange.position.x = -0.56;
+    oilBellowsGroup.add(bellowsFlange);
+    // Corpo cilíndrico sanfonado (7 dobras metálicas em bronze/latão flexível)
+    const bellowsMat = new THREE.MeshPhysicalMaterial({ color: 0xd89b48, metalness: 0.88, roughness: 0.26, clearcoat: 0.45, emissive: 0x3a1800, emissiveIntensity: 0.15 });
+    const bellowsAccordionGrp = new THREE.Group();
+    bellowsAccordionGrp.position.x = -0.52;
+    oilBellowsGroup.add(bellowsAccordionGrp);
+    const BELLOWS_BASE_LEN = 0.86;
+    const N_PLEATS = 7;
+    for (let i = 0; i < N_PLEATS; i++) {
+      const px = ((i + 0.5) / N_PLEATS) * BELLOWS_BASE_LEN;
+      const pleat = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.042, 20, 48), bellowsMat);
+      pleat.rotation.y = Math.PI / 2;
+      pleat.position.x = px;
+      bellowsAccordionGrp.add(pleat);
+      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, BELLOWS_BASE_LEN / N_PLEATS, 36), M.metalDark);
+      neck.rotation.z = Math.PI / 2;
+      neck.position.x = px;
+      bellowsAccordionGrp.add(neck);
+    }
+    // Tampa móvel (êmbolo do fole) + haste indicadora de dilatação volumétrica do óleo
+    const bellowsCap = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.06, 48), M.copper);
+    bellowsCap.rotation.z = Math.PI / 2;
+    bellowsCap.position.x = -0.52 + BELLOWS_BASE_LEN;
+    oilBellowsGroup.add(bellowsCap, edges(bellowsCap, 0xffb020, 0.65));
+    const bellowsGuideRod = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.95, 24), M.metalLight);
+    bellowsGuideRod.rotation.z = Math.PI / 2;
+    bellowsGuideRod.position.x = -0.08;
+    oilBellowsGroup.add(bellowsGuideRod);
+
+    // 2. Cabeçote Blindado (Cúpula ~45 cm na cena): dividido em corpo estrutural + parede frontal com transparência automática (85% transparente na Câmera 1)
+    const housingProfile = [[0.001, -3.95], [1.72, -3.95], [1.85, -3.8], [1.85, 4.5], [1.7, 4.65], [0.001, 4.65]];
+    const housingPts = housingProfile.map(([r, h]) => new THREE.Vector2(r, h));
+    const housingBack = cutLathe(housingProfile, M.housing, 0x00e5ff, 0.75, 96, true);
+    tube.add(housingBack);
+
+    // Parede frontal da cúpula (fecha o setor frontal de CUT_START + CUT_LEN até 2π)
+    const FRONT_START = CUT_START + CUT_LEN;
+    const FRONT_LEN = Math.PI * 2 - CUT_LEN;
+    const housingFrontGeo = new THREE.LatheGeometry(housingPts, 72, FRONT_START, FRONT_LEN);
+    housingFrontGeo.rotateZ(-Math.PI / 2);
+    const housingFrontWall = new THREE.Mesh(housingFrontGeo, M.housingFront);
+    tube.add(housingFrontWall);
+
+    // Anéis técnicos no cabeçote (arco traseiro e arco frontal que acompanha a transparência da parede frontal)
+    const housingRingMat = new THREE.MeshStandardMaterial({ color: 0x00b8d4, emissive: 0x006680, emissiveIntensity: 0.45, metalness: 0.85, roughness: 0.25, transparent: true, opacity: 0.78 });
+    const housingRingFrontMat = new THREE.MeshStandardMaterial({ color: 0x00b8d4, emissive: 0x006680, emissiveIntensity: 0.35, metalness: 0.85, roughness: 0.25, transparent: true, opacity: 0.78, depthWrite: false });
+    for (const x of [-3.2, -1.0, 1.0, 3.6]) {
+      const ringBack = new THREE.Mesh(new THREE.TorusGeometry(1.86, 0.022, 24, 96, CUT_LEN), housingRingMat);
+      ringBack.rotation.set(0, Math.PI / 2, 0); ringBack.rotateZ(CUT_START + Math.PI);
+      ringBack.position.x = x; tube.add(ringBack);
+
+      const ringFront = new THREE.Mesh(new THREE.TorusGeometry(1.86, 0.022, 24, 64, FRONT_LEN), housingRingFrontMat);
+      ringFront.rotation.set(0, Math.PI / 2, 0); ringFront.rotateZ(FRONT_START + Math.PI);
+      ringFront.position.x = x; tube.add(ringFront);
+    }
+    // Receptáculos superiores dos cabos de Alta Tensão (−kVp no lado do cátodo e +kVp no lado do ânodo)
+    for (const x of [-2.6, 3.0]) {
+      const boot = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.42, 0.75, 48), M.metalDark);
+      boot.position.set(x, 2.05, -0.35);
+      boot.rotation.x = -0.22;
+      tube.add(boot);
+      const ringBoot = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.03, 16, 48), housingRingMat);
+      ringBoot.rotation.x = Math.PI / 2 - 0.22;
+      ringBoot.position.set(x, 2.38, -0.42);
+      tube.add(ringBoot);
+    }
+
+    /* ---------- CÁTODO (à esquerda, dentro da ampola) ---------- */
+    const cathode = new THREE.Group();
+    cathode.position.set(-1.7, -TRACK_R, 0);
+    tube.add(cathode);
+    // capa focalizadora (níquel) em corte
+    cathode.add(cutLathe([[0.001, -0.3], [0.4, -0.3], [0.42, 0.15], [0.33, 0.17], [0.26, 0.03], [0.001, 0.03]], M.nickel, 0xffe6a0, 0.5, 64));
+    // filamentos de tungstênio (fino e grosso)
+    function makeFilament(len, r, turns, y) {
+      const mat = new THREE.MeshPhysicalMaterial({ color: 0x9aa0a8, metalness: 0.92, roughness: 0.24, clearcoat: 0.35, emissive: 0xff5a08, emissiveIntensity: 0 });
+      const coil = new THREE.Mesh(new THREE.TubeGeometry(new Helix(len, r, turns), turns * 24, 0.009, 24, false), mat);
+      coil.position.set(0.085, y, 0);
+      const postMat = M.metalDark;
+      for (const s of [-1, 1]) {
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.08, 32), postMat);
+        post.rotation.z = Math.PI / 2; post.position.set(0.05, y, s * len / 2);
+        cathode.add(post);
+      }
+      cathode.add(coil);
+      return { coil, mat, len };
+    }
+    const filaments = {
+      fine: makeFilament(0.16, 0.026, 9, 0.075),
+      coarse: makeFilament(0.3, 0.032, 15, -0.075),
+    };
+    // braço de sustentação do cátodo
+    const armCurve = new THREE.CatmullRomCurve3([new THREE.Vector3(-2.0, -TRACK_R, 0), new THREE.Vector3(-2.6, -0.65, 0), new THREE.Vector3(-3.15, -0.18, 0), new THREE.Vector3(-3.6, 0, 0)]);
+    tube.add(new THREE.Mesh(new THREE.TubeGeometry(armCurve, 64, 0.07, 32, false), M.metalDark));
+
+    /* ---------- ÂNODO GIRATÓRIO (à direita, dentro da ampola) ---------- */
+    const anode = new THREE.Group();
+    anode.position.set(ANODE_X, 0, 0);
+    tube.add(anode);
+    const spin = new THREE.Group();
+    anode.add(spin);
+    const latheX = (profile, mat, segs = 96) => {
+      const g = new THREE.LatheGeometry(profile.map(([r, h]) => new THREE.Vector2(r, h)), segs);
+      g.rotateZ(-Math.PI / 2);
+      return new THREE.Mesh(g, mat);
+    };
+    const k = ANODE_BEVEL / ANODE_R;
+    const disk = latheX([[0.001, 0], [ANODE_R, ANODE_BEVEL], [ANODE_R, 0.36], [0.001, 0.36]], M.moly, 96);
+    const track = latheX([[0.7, 0.7 * k - 0.006], [1.07, 1.07 * k - 0.006]], M.tungsten, 96);
+    const backPlate = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 0.1, 64), M.copper);
+    backPlate.rotation.z = Math.PI / 2; backPlate.position.x = 0.41;
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.6, 64), M.copper);
+    stem.rotation.z = Math.PI / 2; stem.position.x = 0.75;
+    const rotor = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 1.5, 64), M.copperRotor);
+    rotor.rotation.z = Math.PI / 2; rotor.position.x = 1.8;
+    spin.add(disk, track, backPlate, stem, rotor);
+    const bearing = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.3, 48), M.metalDark);
+    bearing.rotation.z = Math.PI / 2; bearing.position.x = 2.7; anode.add(bearing);
+    // estator (bobinas fora do vidro)
+    const statorMat = new THREE.MeshPhysicalMaterial({ color: 0xa45a2a, metalness: 0.92, roughness: 0.28, clearcoat: 0.35 });
+    for (const x of [1.55, 1.95, 2.35]) {
+      const coil = new THREE.Mesh(new THREE.TorusGeometry(0.8, 0.07, 32, 64), statorMat);
+      coil.rotation.y = Math.PI / 2; coil.position.x = x; anode.add(coil);
+    }
+
+    /* ---------- JANELA DE BERÍLIO, FILTRO DE ALUMÍNIO E COLIMADOR LUMINOSO (SOLIDÁRIOS AO CABEÇOTE) ---------- */
+    const windowBe = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.016, 64), new THREE.MeshPhysicalMaterial({ color: 0x7ff0ff, emissive: 0x0a5a66, emissiveIntensity: 0.35, transparent: true, opacity: 0.55, metalness: 0.3, roughness: 0.15, clearcoat: 0.8 }));
+    windowBe.position.set(0, (TRACK_R - 1.82) * TUBE_SCALE, 0);
+    headAssembly.add(windowBe);
+
+    // Placa fina na saída do cabeçote representando o Filtro de Alumínio (2,5 mm Al)
+    const filterAl = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.014, 0.44), M.aluminum);
+    filterAl.position.set(0, -FILTER_LOCAL_DIST, 0);
+    headAssembly.add(filterAl, edges(filterAl, 0x00e5ff, 0.85));
+
+    // Colimador Luminoso acoplado na saída inferior do Cabeçote Blindado (coordenadas locais em relação a FS)
+    const collimator = new THREE.Group();
+    headAssembly.add(collimator);
+    const colBox = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.38, 0.62), new THREE.MeshPhysicalMaterial({ color: 0x1a2634, metalness: 0.78, roughness: 0.32, clearcoat: 0.4, transparent: true, opacity: 0.62 }));
+    colBox.position.y = -0.56; collimator.add(colBox, edges(colBox, 0x00e5ff, 0.6));
+    // Painel frontal do colimador com seletores giratórios e janela acrílica iluminada
+    const colPanel = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.22, 0.02), new THREE.MeshStandardMaterial({ color: 0x0f1822, metalness: 0.5, roughness: 0.4, emissive: 0x003848, emissiveIntensity: 0.4 }));
+    colPanel.position.set(0, -0.56, 0.315); collimator.add(colPanel);
+    for (const sx of [-0.13, 0.13]) {
+      const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.035, 32), M.metalLight);
+      knob.rotation.x = Math.PI / 2; knob.position.set(sx, -0.58, 0.335); collimator.add(knob);
+    }
+    // Lâmpada interna do campo luminoso do colimador
+    const colBulb = new THREE.Mesh(new THREE.SphereGeometry(0.04, 24, 24), new THREE.MeshStandardMaterial({ color: 0xfff3c4, emissive: 0xffd27d, emissiveIntensity: 0.9 }));
+    colBulb.position.set(0, -0.70, 0); collimator.add(colBulb);
+    // Lâminas de chumbo móveis (shutters jx e jz) do colimador (controladas por colX e colZ)
+    const apUp = DET_HALF * 0.48 / SID_TABLE_UNITS, apLo = DET_HALF * 0.70 / SID_TABLE_UNITS;
+    const colShuttersX = [], colShuttersZ = [];
+    for (const s of [-1, 1]) {
+      const jx = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.035, 0.52), M.lead);
+      jx.position.set(s * (apUp * (35 / 43) + 0.09), -0.48, 0);
+      jx.userData.sign = s;
+      jx.add(new THREE.LineSegments(new THREE.EdgesGeometry(jx.geometry, 20), lineMat(0x00e5ff, 0.5)));
+      collimator.add(jx);
+      colShuttersX.push(jx);
+
+      const jz = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.035, 0.18), M.lead);
+      jz.position.set(0, -0.70, s * (apLo * (35 / 43) + 0.09));
+      jz.userData.sign = s;
+      jz.add(new THREE.LineSegments(new THREE.EdgesGeometry(jz.geometry, 20), lineMat(0x00e5ff, 0.5)));
+      collimator.add(jz);
+      colShuttersZ.push(jz);
+    }
+
+    // --- CONE TRANSLÚCIDO SUAVE: CAMPO DE COLIMAÇÃO (gira e escala em X e Z junto com o cabeçote) ---
+    const colFieldGroup = new THREE.Group();
+    headAssembly.add(colFieldGroup);
+    const colConeGeo = new THREE.ConeGeometry(DET_HALF * Math.SQRT2, 1, 4, 1, true);
+    colConeGeo.rotateY(Math.PI / 4);
+    const colLightCone = new THREE.Mesh(
+      colConeGeo,
+      new THREE.MeshBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.055, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
+    );
+    const colFieldEdges = new THREE.LineSegments(
+      new THREE.EdgesGeometry(colConeGeo, 15),
+      new THREE.LineBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.28 })
+    );
+    colFieldGroup.add(colLightCone, colFieldEdges);
+
+    // --- RETÂNGULO ILUMINADO DE PROJEÇÃO LUMINOSA SOBRE A PELE DO PACIENTE E O RECEPTOR (escala em X por colX/43 e Z por colZ/43) ---
+    const colProjGroup = new THREE.Group();
+    const colProjPlane = new THREE.Mesh(
+      new THREE.PlaneGeometry(DET_HALF * 2, DET_HALF * 2).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: 0x26f2ff, transparent: true, opacity: 0.09, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
+    );
+    const colProjBorderPts = [
+      new THREE.Vector3(-DET_HALF, 0, -DET_HALF),
+      new THREE.Vector3( DET_HALF, 0, -DET_HALF),
+      new THREE.Vector3( DET_HALF, 0,  DET_HALF),
+      new THREE.Vector3(-DET_HALF, 0,  DET_HALF),
+    ];
+    const colProjBorder = new THREE.LineLoop(
+      new THREE.BufferGeometry().setFromPoints(colProjBorderPts),
+      new THREE.LineBasicMaterial({ color: 0x00f6ff, transparent: true, opacity: 0.78 })
+    );
+    colProjGroup.add(colProjPlane, colProjBorder);
+    headAssembly.add(colProjGroup);
+
+    // Retângulo iluminado secundário projetado na superfície de entrada da pele do paciente
+    const colSkinProjGroup = new THREE.Group();
+    const colSkinPlane = new THREE.Mesh(
+      new THREE.PlaneGeometry(DET_HALF * 2, DET_HALF * 2).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: 0xffe49e, transparent: true, opacity: 0.11, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
+    );
+    const colSkinBorder = new THREE.LineLoop(
+      new THREE.BufferGeometry().setFromPoints(colProjBorderPts),
+      new THREE.LineBasicMaterial({ color: 0xffe49e, transparent: true, opacity: 0.65 })
+    );
+    colSkinProjGroup.add(colSkinPlane, colSkinBorder);
+    headAssembly.add(colSkinProjGroup);
+
+    // --- LINHA TRACEJADA LASER CIANO: RAIO CENTRAL (RC) (gira e muda de alcance junto com o cabeçote) ---
+    const rcGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, -0.35, 0), new THREE.Vector3(0, -SID_TABLE_UNITS, 0)]);
+    const rcLaserMat = new THREE.LineDashedMaterial({ color: 0x00f6ff, dashSize: 0.18, gapSize: 0.09, transparent: true, opacity: 0.95 });
+    const rcLaserLine = new THREE.Line(rcGeo, rcLaserMat);
+    rcLaserLine.computeLineDistances();
+    headAssembly.add(rcLaserLine);
+
+    // Retículo / cruz laser no ponto de incidência do Raio Central (RC) sobre o receptor
+    const rcSpotGroup = new THREE.Group();
+    const rcSpotMat = lineMat(0x00f6ff, 0.85);
+    rcSpotGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-0.55, 0, 0), new THREE.Vector3(0.55, 0, 0)]), rcSpotMat));
+    rcSpotGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, -0.55), new THREE.Vector3(0, 0, 0.55)]), rcSpotMat));
+    const rcRing = new THREE.Mesh(new THREE.RingGeometry(0.11, 0.14, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x00f6ff, transparent: true, opacity: 0.85, side: THREE.DoubleSide }));
+    rcSpotGroup.add(rcRing);
+    headAssembly.add(rcSpotGroup);
+
+    // Pirâmide do feixe útil de raios X (visível durante a exposição, solidária ao cabeçote)
+    const beamCone = new THREE.Mesh(
+      colConeGeo.clone(),
+      new THREE.MeshBasicMaterial({ color: 0x8a6cff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
+    );
+    headAssembly.add(beamCone);
+
+    // Brilho do ponto focal
+    const focalGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xff6e2a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+    focalGlow.position.set(-0.008, 0, 0);
+    headAssembly.add(focalGlow);
+
+    // Feixe de elétrons (linha luminosa escalada para o interior da ampola real)
+    const beamLineMat = new THREE.MeshBasicMaterial({ color: 0x3fd8ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+    const beamLine = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.010, 1, 32, 1, true), beamLineMat);
+    scene.add(beamLine);
+
+    /* ---------- COLUNA PORTA-TUBO (ESTATIVA TETO/CHÃO) ---------- */
+    const tubeStand = new THREE.Group();
+    scene.add(tubeStand);
+    const STAND_Z = -1.65, STAND_X_OFFSET = -0.12;
+    // Trilhos longitudinais fixos no chão e no teto
+    const standRails = new THREE.Group();
+    scene.add(standRails);
+    for (const yRail of [FLOOR_Y + 0.04, CEIL_Y - 0.06]) {
+      for (const zOff of [-0.22, 0.22]) {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(12.5, 0.07, 0.09), M.metalLight);
+        rail.position.set(1.8, yRail, STAND_Z + zOff);
+        standRails.add(rail);
+      }
+    }
+    // Coluna móvel (translada em X nos trilhos quando o DFoFi do Bucky Mural é ajustado)
+    const standColumnGroup = new THREE.Group();
+    tubeStand.add(standColumnGroup);
+    const floorCarriage = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.18, 0.68), M.metalDark);
+    floorCarriage.position.set(STAND_X_OFFSET, FLOOR_Y + 0.14, STAND_Z);
+    const ceilCarriage = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.22, 0.68), M.metalDark);
+    ceilCarriage.position.set(STAND_X_OFFSET, CEIL_Y - 0.16, STAND_Z);
+    standColumnGroup.add(floorCarriage, ceilCarriage);
+    const standColH = CEIL_Y - FLOOR_Y - 0.3;
+    const standCol = new THREE.Mesh(new THREE.BoxGeometry(0.42, standColH, 0.42), M.metalDark);
+    standCol.position.set(STAND_X_OFFSET, (FLOOR_Y + CEIL_Y) / 2, STAND_Z);
+    standColumnGroup.add(standCol, edges(standCol, 0x00e5ff, 0.32));
+    const colStripe = new THREE.Mesh(new THREE.BoxGeometry(0.035, standColH - 0.4, 0.015), new THREE.MeshBasicMaterial({ color: 0x00e5ff }));
+    colStripe.position.set(STAND_X_OFFSET, (FLOOR_Y + CEIL_Y) / 2, STAND_Z + 0.215);
+    standColumnGroup.add(colStripe);
+
+    // Carro elevador vertical + braço telescópico (acompanha a altura Y e posição X do cabeçote)
+    const standArmGroup = new THREE.Group();
+    standArmGroup.position.set(0, TUBE_Y, 0);
+    tubeStand.add(standArmGroup);
+    const vertCarriage = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.68, 0.54), M.metalLight);
+    vertCarriage.position.set(STAND_X_OFFSET, 0, STAND_Z);
+    standArmGroup.add(vertCarriage, edges(vertCarriage, 0x00e5ff, 0.45));
+    const teleArm = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, Math.abs(STAND_Z) - 0.48, 48), M.metalLight);
+    teleArm.rotation.x = Math.PI / 2;
+    teleArm.position.set(STAND_X_OFFSET, 0, (STAND_Z - 0.48) / 2);
+    standArmGroup.add(teleArm);
+    // Garfo / suporte Trunnion abraçando o cabeçote blindado
+    const yoke = new THREE.Mesh(new THREE.TorusGeometry(1.92 * TUBE_SCALE, 0.045, 24, 64, Math.PI * 1.15), M.metalLight);
+    yoke.rotation.y = Math.PI / 2; yoke.rotation.x = Math.PI * 0.42;
+    yoke.position.set(STAND_X_OFFSET, 0, 0);
+    standArmGroup.add(yoke);
+    // Cabos flexíveis de Alta Tensão (AT)
+    for (const [s, xBoot] of [[-1, -2.6 * TUBE_SCALE - FS_LOCAL_X * TUBE_SCALE], [1, 3.0 * TUBE_SCALE - FS_LOCAL_X * TUBE_SCALE]]) {
+      const hvCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(STAND_X_OFFSET + s * 0.18, 1.4, STAND_Z + 0.15),
+        new THREE.Vector3(xBoot * 0.7, 1.55, -0.75),
+        new THREE.Vector3(xBoot, 2.25 * TUBE_SCALE, -0.35 * TUBE_SCALE)
+      ]);
+      const hvCable = new THREE.Mesh(new THREE.TubeGeometry(hvCurve, 48, 0.032, 24, false), M.metalDark);
+      standArmGroup.add(hvCable);
+    }
+
+    /* =====================================================================
+       ÁREA 2 — PACIENTE HUMANO ADULTO DE ESTATURA MÉDIA (1,72 m = 8,60 unid.)
+                Contorno de Tecido Mole Translúcido + Esqueleto Anatômico Completo
+       ===================================================================== */
+    const patient = new THREE.Group();
+    patient.position.set(0, PATIENT.cy, 0);
+    scene.add(patient);
+
+    // Grupo interno de postura corporal (gira em X para orientar o paciente em PA 180° ou Perfil Esquerdo -90° no Bucky Mural)
+    const bodyPostureGroup = new THREE.Group();
+    patient.add(bodyPostureGroup);
+
+    // Materiais anatômicos complementares para pulmões radiolucentes, traqueia/carina, aorta, cúpulas diafragmáticas e coração
+    const lungMat = new THREE.MeshPhysicalMaterial({
+      color: 0x071522, emissive: 0x03111c, emissiveIntensity: 0.25,
+      roughness: 0.65, metalness: 0, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false
+    });
+    const heartMat = new THREE.MeshPhysicalMaterial({
+      color: 0xb83246, emissive: 0x4a0c16, emissiveIntensity: 0.34,
+      roughness: 0.45, metalness: 0.05, transparent: true, opacity: 0.62, depthWrite: false
+    });
+    const aortaMat = new THREE.MeshPhysicalMaterial({
+      color: 0xd94356, emissive: 0x5c121e, emissiveIntensity: 0.35,
+      roughness: 0.38, metalness: 0.06, transparent: true, opacity: 0.66, depthWrite: false
+    });
+    const tracheaMat = new THREE.MeshPhysicalMaterial({
+      color: 0x38d8ff, emissive: 0x008fb3, emissiveIntensity: 0.38,
+      roughness: 0.3, metalness: 0.1, transparent: true, opacity: 0.46, depthWrite: false
+    });
+    const diaphragmMat = new THREE.MeshPhysicalMaterial({
+      color: 0xc26c58, emissive: 0x3d1812, emissiveIntensity: 0.25,
+      roughness: 0.55, metalness: 0.05, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false
+    });
+    const discMat = new THREE.MeshStandardMaterial({
+      color: 0x7ec8e3, roughness: 0.5, metalness: 0.1, transparent: true, opacity: 0.48
+    });
+
+    // --- 1. CONTORNO DE TECIDO MOLE SEMITRANSPARENTE (1,72 m: x de -4,30 [pés] a +4,30 [crânio]) ---
+    const softBodyGroup = new THREE.Group();
+    bodyPostureGroup.add(softBodyGroup);
+    const headCervicalGroup = new THREE.Group();
+    headCervicalGroup.position.set(3.22, -0.02, 0);
+    bodyPostureGroup.add(headCervicalGroup);
+    // Cabeça e pescoço (tecido mole + perfil nasal anterior para indicar claramente frente/costas em PA)
+    const headSoft = new THREE.Mesh(new THREE.SphereGeometry(0.47, 36, 28), M.soft);
+    headSoft.scale.set(1.16, 0.94, 0.88);
+    headSoft.position.set(0.58, 0.04, 0);
+    const noseSoft = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.22, 16), M.soft);
+    noseSoft.position.set(0.52, 0.52, 0); // ponta do nariz apontando para +y (anterior → Bucky Mural em PA)
+    const neckSoft = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.30, 0.58, 32), M.soft);
+    neckSoft.rotation.z = Math.PI / 2;
+    neckSoft.position.set(3.12, -0.02, 0);
+    // Tronco (tórax, abdome e pelve: x = -0,36 a +2,86)
+    const torsoSoft = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.68, 3.22, 40, 1, false), M.soft);
+    torsoSoft.rotation.z = Math.PI / 2;
+    torsoSoft.scale.set(1, 0.58, 1.04);
+    torsoSoft.position.set(1.25, 0.0, 0);
+    // Membros inferiores (coxas, joelhos, pernas e pés: x = -4,30 a -0,20)
+    for (const s of [-1, 1]) {
+      const thighSoft = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.33, 2.02, 32), M.soft);
+      thighSoft.rotation.z = Math.PI / 2;
+      thighSoft.scale.set(1, 0.88, 0.95);
+      thighSoft.position.set(-1.20, -0.01, s * 0.32);
+      const legSoft = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.23, 1.88, 28), M.soft);
+      legSoft.rotation.z = Math.PI / 2;
+      legSoft.scale.set(1, 0.88, 0.92);
+      legSoft.position.set(-3.12, -0.02, s * 0.32);
+      const footSoft = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.46, 0.22), M.soft);
+      footSoft.position.set(-4.18, 0.08, s * 0.32);
+      softBodyGroup.add(thighSoft, legSoft, footSoft);
+    }
+    softBodyGroup.add(neckSoft, torsoSoft);
+    headCervicalGroup.add(headSoft, noseSoft);
+
+    // --- 2. ESQUELETO ANATÔMICO INTERNO DETALHADO POR REGIÕES (M.bone) ---
+    const skeletonGroup = new THREE.Group();
+    bodyPostureGroup.add(skeletonGroup);
+
+    // (A) CRÂNIO E COLUNA CERVICAL (x = +2,85 a +4,26)
+    const craniumVault = new THREE.Mesh(new THREE.SphereGeometry(0.39, 36, 28), M.bone);
+    craniumVault.scale.set(1.14, 0.90, 0.84);
+    craniumVault.position.set(0.64, 0.06, 0);
+    const facialBones = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.28, 0.42), M.bone);
+    facialBones.position.set(0.30, 0.13, 0);
+    const mandible = new THREE.Mesh(new THREE.TorusGeometry(0.20, 0.048, 16, 32, Math.PI), M.bone);
+    mandible.rotation.set(0, Math.PI / 2, -0.25);
+    mandible.position.set(0.16, 0.08, 0);
+    headCervicalGroup.add(craniumVault, facialBones, mandible);
+    for (const s of [-1, 1]) {
+      const orbit = new THREE.Mesh(new THREE.SphereGeometry(0.068, 18, 16), lungMat);
+      orbit.position.set(0.40, 0.24, s * 0.12);
+      headCervicalGroup.add(orbit);
+    }
+    for (let i = 0; i < 7; i++) {
+      const vx = 3.34 - i * 0.075;
+      const vBody = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.085, 0.052, 24), M.bone);
+      vBody.rotation.z = Math.PI / 2;
+      vBody.position.set(vx, -0.06, 0);
+      const spinous = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.09, 0.035), M.bone);
+      spinous.position.set(vx, -0.14, 0);
+      skeletonGroup.add(vBody, spinous);
+    }
+
+    // (B) TÓRAX DETALHADO: T1–T12 (com alvo em T7), Esterno, Clavículas, Escápulas móveis, Costelas, Traqueia/Carina, Pulmões, Coração, Arco Aórtico e Diafragma
+    for (let i = 0; i < 12; i++) {
+      const vx = 2.78 - i * 0.112;
+      const vBody = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.11, 0.078, 24), M.bone);
+      vBody.rotation.z = Math.PI / 2;
+      vBody.position.set(vx, -0.14, 0);
+      const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.10, 0.026, 20), discMat);
+      disc.rotation.z = Math.PI / 2;
+      disc.position.set(vx - 0.055, -0.14, 0);
+      const transv = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.035, 0.30), M.bone);
+      transv.position.set(vx, -0.16, 0);
+      skeletonGroup.add(vBody, disc, transv);
+    }
+    // Marcador luminoso sutil em T7 (x = 2.15) indicando o alvo do Raio Central (RC) no Tórax PA e Perfil
+    const t7TargetRing = new THREE.Mesh(
+      new THREE.TorusGeometry(0.14, 0.012, 14, 36),
+      new THREE.MeshBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.72 })
+    );
+    t7TargetRing.rotation.y = Math.PI / 2;
+    t7TargetRing.position.set(2.15, -0.14, 0);
+    skeletonGroup.add(t7TargetRing);
+
+    // Esterno (manúbrio + corpo esternal + processo xifoide)
+    const sternum = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.045, 0.13), M.bone);
+    sternum.position.set(2.22, 0.25, 0);
+    skeletonGroup.add(sternum);
+
+    // Traqueia, Carina e Bifurcação dos Brônquios Principais (tubos translúcidos ciano no centro torácico)
+    const tracheaTube = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.84, 24), tracheaMat);
+    tracheaTube.rotation.z = Math.PI / 2;
+    tracheaTube.position.set(2.70, 0.02, 0);
+    skeletonGroup.add(tracheaTube);
+    for (let r = 0; r < 8; r++) {
+      const trRing = new THREE.Mesh(new THREE.TorusGeometry(0.044, 0.0045, 8, 24), tracheaMat);
+      trRing.rotation.y = Math.PI / 2;
+      trRing.position.set(3.04 - r * 0.095, 0.02, 0);
+      skeletonGroup.add(trRing);
+    }
+    const rightBronchCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(2.28, 0.02, 0.0),
+      new THREE.Vector3(2.20, 0.01, -0.12),
+      new THREE.Vector3(2.11, 0.00, -0.25),
+    ]);
+    const leftBronchCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(2.28, 0.02, 0.0),
+      new THREE.Vector3(2.19, 0.01, 0.14),
+      new THREE.Vector3(2.10, -0.01, 0.28),
+    ]);
+    skeletonGroup.add(
+      new THREE.Mesh(new THREE.TubeGeometry(rightBronchCurve, 18, 0.028, 16, false), tracheaMat),
+      new THREE.Mesh(new THREE.TubeGeometry(leftBronchCurve, 18, 0.026, 16, false), tracheaMat)
+    );
+
+    // Arco Aórtico e Aorta Torácica Descendente emergindo da base cardíaca (lado esquerdo +z)
+    const aortaCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(2.14, 0.09, 0.04),
+      new THREE.Vector3(2.36, 0.11, 0.06),
+      new THREE.Vector3(2.44, 0.02, 0.11),
+      new THREE.Vector3(2.22, -0.07, 0.10),
+      new THREE.Vector3(1.52, -0.08, 0.07),
+    ]);
+    const aortaMesh = new THREE.Mesh(new THREE.TubeGeometry(aortaCurve, 36, 0.056, 20, false), aortaMat);
+    skeletonGroup.add(aortaMesh);
+
+    // Cúpulas Diafragmáticas Direita (-z, ligeiramente mais alta) e Esquerda (+z) na base pulmonar
+    const rightDiaphragm = new THREE.Mesh(new THREE.SphereGeometry(0.36, 28, 18, 0, Math.PI * 2, 0, Math.PI * 0.52), diaphragmMat);
+    rightDiaphragm.rotation.z = -Math.PI / 2;
+    rightDiaphragm.scale.set(0.55, 0.65, 0.92);
+    rightDiaphragm.position.set(1.62, 0.0, -0.29);
+    const leftDiaphragm = new THREE.Mesh(new THREE.SphereGeometry(0.35, 28, 18, 0, Math.PI * 2, 0, Math.PI * 0.52), diaphragmMat);
+    leftDiaphragm.rotation.z = -Math.PI / 2;
+    leftDiaphragm.scale.set(0.55, 0.65, 0.92);
+    leftDiaphragm.position.set(1.56, 0.0, 0.29);
+    skeletonGroup.add(rightDiaphragm, leftDiaphragm);
+
+    // (B.1) CÍNGULO DO MEMBRO SUPERIOR + BRAÇOS ARTICULADOS EM 2 SEGMENTOS (Ombro + Cotovelo + Mãos no Quadril em PA / Acima da Cabeça em Perfil)
+    let leftArmFullGroup = null, rightArmFullGroup = null;
+    let leftElbowGroup = null, rightElbowGroup = null;
+    let leftScapGroup = null, rightScapGroup = null;
+    let leftScapSurfaceMark = null, rightScapSurfaceMark = null;
+    const scapShape = new THREE.Shape();
+    scapShape.moveTo(0.28, -0.22);
+    scapShape.lineTo(0.26, 0.24);
+    scapShape.lineTo(-0.32, -0.18);
+    scapShape.closePath();
+    const scapGeo = new THREE.ExtrudeGeometry(scapShape, { depth: 0.024, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.008, bevelSegments: 2 });
+
+    // Marcações anatômicas na superfície dorsal das costas (visíveis sob o feixe/laser em Tórax PA: Cruz em T7 e Ângulos Inferiores das Escápulas)
+    const backLandmarksGroup = new THREE.Group();
+    bodyPostureGroup.add(backLandmarksGroup);
+    const t7SkinMat = new THREE.MeshBasicMaterial({ color: 0x00f6ff, transparent: true, opacity: 0.92 });
+    const t7SkinCross = new THREE.Group();
+    t7SkinCross.position.set(2.15, -0.448, 0);
+    const t7HBar = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.014, 0.26), t7SkinMat);
+    const t7VBar = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.014, 0.024), t7SkinMat);
+    const t7RingMark = new THREE.Mesh(new THREE.RingGeometry(0.075, 0.098, 28).rotateX(Math.PI / 2), t7SkinMat);
+    t7SkinCross.add(t7HBar, t7VBar, t7RingMark);
+    backLandmarksGroup.add(t7SkinCross);
+
+    const scapDashMat = new THREE.LineDashedMaterial({ color: 0xffd166, dashSize: 0.065, gapSize: 0.045, transparent: true, opacity: 0.88 });
+    for (const s of [-1, 1]) {
+      const scapArcPts = [
+        new THREE.Vector3(0.22, 0, -s * 0.16),
+        new THREE.Vector3(-0.08, 0, -s * 0.12),
+        new THREE.Vector3(-0.31, 0, -s * 0.03),
+        new THREE.Vector3(-0.18, 0, s * 0.14),
+        new THREE.Vector3(0.08, 0, s * 0.20),
+      ];
+      const scapArcGeo = new THREE.BufferGeometry().setFromPoints(scapArcPts);
+      const scapArcLine = new THREE.Line(scapArcGeo, scapDashMat);
+      scapArcLine.computeLineDistances();
+      scapArcLine.position.set(2.38, -0.446, s * 0.52);
+      backLandmarksGroup.add(scapArcLine);
+      if (s === -1) leftScapSurfaceMark = scapArcLine;
+      else rightScapSurfaceMark = scapArcLine;
+    }
+
+    for (const s of [-1, 1]) {
+      const clavCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(2.69, 0.25, s * 0.08),
+        new THREE.Vector3(2.73, 0.28, s * 0.30),
+        new THREE.Vector3(2.75, 0.20, s * 0.56),
+        new THREE.Vector3(2.74, 0.14, s * 0.78),
+      ]);
+      const clavMesh = new THREE.Mesh(new THREE.TubeGeometry(clavCurve, 28, 0.028, 16, false), M.bone);
+      const ecJoint = new THREE.Mesh(new THREE.SphereGeometry(0.036, 16, 14), M.bone);
+      ecJoint.position.set(2.69, 0.25, s * 0.08);
+      const acJoint = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.028, 0.065), M.bone);
+      acJoint.position.set(2.74, 0.14, s * 0.78);
+      skeletonGroup.add(clavMesh, ecJoint, acJoint);
+
+      // Escápula Posterior (gira/desliza lateralmente no Tórax PA para liberar os campos pulmonares)
+      const scapGrp = new THREE.Group();
+      scapGrp.position.set(2.42, -0.17, s * 0.52);
+      const scapBody = new THREE.Mesh(scapGeo, M.bone);
+      scapBody.rotation.x = Math.PI / 2;
+      if (s < 0) scapBody.scale.y = -1;
+      const scapSpine = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.048, 0.48), M.bone);
+      scapSpine.position.set(0.22, 0.09, s * 0.06);
+      scapSpine.rotation.x = -s * 0.36;
+      const acromion = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.038, 0.15), M.bone);
+      acromion.position.set(0.32, 0.28, s * 0.35);
+      acromion.rotation.z = -0.15;
+      const coracoid = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.030, 0.13, 16), M.bone);
+      coracoid.position.set(0.23, 0.25, s * 0.22);
+      coracoid.rotation.set(s * 0.35, 0, Math.PI / 4);
+      const glenoid = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.082, 0.045, 24), M.bone);
+      glenoid.position.set(0.22, 0.15, s * 0.30);
+      glenoid.rotation.x = Math.PI / 2;
+      scapGrp.add(scapBody, scapSpine, acromion, coracoid, glenoid);
+      skeletonGroup.add(scapGrp);
+      if (s === -1) leftScapGroup = scapGrp;
+      else rightScapGroup = scapGrp;
+
+      // Braço Articulado (Ombro + Úmero -> Cotovelo -> Antebraço + Mão)
+      const armFullGrp = new THREE.Group();
+      armFullGrp.position.set(2.64, -0.02, s * 0.89);
+      skeletonGroup.add(armFullGrp);
+      if (s === -1) leftArmFullGroup = armFullGrp;
+      else rightArmFullGroup = armFullGrp;
+
+      const upperArmSoft = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.142, 1.24, 24), M.soft);
+      upperArmSoft.rotation.z = Math.PI / 2;
+      upperArmSoft.position.set(-0.60, -0.01, 0);
+
+      const humHead = new THREE.Mesh(new THREE.SphereGeometry(0.112, 28, 24), M.bone);
+      humHead.scale.set(1.05, 0.96, 1.08);
+      humHead.position.set(0.02, 0.01, -s * 0.035);
+      const greaterTub = new THREE.Mesh(new THREE.SphereGeometry(0.058, 20, 18), M.bone);
+      greaterTub.scale.set(1.15, 0.85, 0.95);
+      greaterTub.position.set(-0.02, 0.02, s * 0.075);
+      const lesserTub = new THREE.Mesh(new THREE.SphereGeometry(0.044, 18, 16), M.bone);
+      lesserTub.position.set(-0.03, 0.075, s * 0.015);
+      const humShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.058, 1.18, 28), M.bone);
+      humShaft.rotation.z = Math.PI / 2;
+      humShaft.position.set(-0.62, -0.01, 0);
+      const humMarrow = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.030, 0.98, 20), M.marrow);
+      humMarrow.rotation.z = Math.PI / 2;
+      humMarrow.position.set(-0.62, -0.01, 0);
+      const deltoidTub = new THREE.Mesh(new THREE.SphereGeometry(0.042, 16, 14), M.bone);
+      deltoidTub.scale.set(2.2, 0.65, 0.85);
+      deltoidTub.position.set(-0.48, 0.0, s * 0.048);
+      const humCondyles = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.068, 0.21, 24), M.bone);
+      humCondyles.rotation.x = Math.PI / 2;
+      humCondyles.position.set(-1.22, -0.01, 0);
+      const medEpicondyle = new THREE.Mesh(new THREE.SphereGeometry(0.048, 16, 14), M.bone);
+      medEpicondyle.position.set(-1.20, -0.01, -s * 0.115);
+      const latEpicondyle = new THREE.Mesh(new THREE.SphereGeometry(0.038, 16, 14), M.bone);
+      latEpicondyle.position.set(-1.21, -0.01, s * 0.102);
+
+      // Articulação do Cotovelo (Antebraço + Rádio + Ulna + Mão apoiada no quadril em PA)
+      const elbowGrp = new THREE.Group();
+      elbowGrp.position.set(-1.22, -0.01, 0);
+      armFullGrp.add(elbowGrp);
+      if (s === -1) leftElbowGroup = elbowGrp;
+      else rightElbowGroup = elbowGrp;
+
+      const forearmSoft = new THREE.Mesh(new THREE.CylinderGeometry(0.136, 0.102, 1.12, 22), M.soft);
+      forearmSoft.rotation.z = Math.PI / 2;
+      forearmSoft.position.set(-0.56, 0, 0);
+      const radiusBone = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.032, 1.04, 20), M.bone);
+      radiusBone.rotation.z = Math.PI / 2;
+      radiusBone.position.set(-0.56, 0.01, s * 0.036);
+      const ulnaBone = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.038, 1.07, 20), M.bone);
+      ulnaBone.rotation.z = Math.PI / 2;
+      ulnaBone.position.set(-0.54, -0.01, -s * 0.034);
+      const handSoft = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.075, 0.16), M.soft);
+      handSoft.position.set(-1.18, 0, 0);
+      const handCarpals = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.042, 0.11), M.bone);
+      handCarpals.position.set(-1.15, 0, 0);
+      elbowGrp.add(forearmSoft, radiusBone, ulnaBone, handSoft, handCarpals);
+
+      armFullGrp.add(upperArmSoft, humHead, greaterTub, lesserTub, humShaft, humMarrow, deltoidTub, humCondyles, medEpicondyle, latEpicondyle);
+    }
+
+    // 10 Pares de Arcos Costais (Costelas envolvendo os campos pulmonares)
+    for (let i = 0; i < 10; i++) {
+      const rx = 2.70 - i * 0.118;
+      const rWidthZ = 0.44 + 0.18 * Math.sin((i / 9) * Math.PI * 0.85);
+      const rHeightY = 0.20 + 0.04 * Math.sin((i / 9) * Math.PI);
+      for (const s of [-1, 1]) {
+        const ribGeo = new THREE.TorusGeometry(rWidthZ, 0.021, 12, 32, Math.PI * 0.88);
+        const rib = new THREE.Mesh(ribGeo, M.bone);
+        rib.rotation.set(0, Math.PI / 2, s > 0 ? -Math.PI * 0.44 : Math.PI * 0.56);
+        rib.scale.set(rHeightY / rWidthZ, 1, 1);
+        rib.position.set(rx - 0.04, 0.04, s * 0.06);
+        skeletonGroup.add(rib);
+      }
+    }
+    // Campos Pulmonares Radiolucentes Escuros (direito -z e esquerdo +z) e Silhueta Cardíaca à Esquerda (+z)
+    let leftLungMesh = null, rightLungMesh = null;
+    for (const s of [-1, 1]) {
+      const lung = new THREE.Mesh(new THREE.SphereGeometry(0.42, 32, 24), lungMat);
+      lung.scale.set(1.28, 0.48, 0.62);
+      lung.position.set(2.18, 0.03, s * 0.31);
+      skeletonGroup.add(lung);
+      if (s === -1) rightLungMesh = lung;
+      else leftLungMesh = lung;
+    }
+    const heartMesh = new THREE.Mesh(new THREE.SphereGeometry(0.25, 28, 24), heartMat);
+    heartMesh.scale.set(1.18, 0.68, 0.95);
+    heartMesh.position.set(1.94, 0.07, 0.15); // ápice cardíaco voltado para a esquerda (+z)
+    skeletonGroup.add(heartMesh);
+
+    // (C) COLUNA LOMBAR E ABDOME: 5 Vértebras Lombares L1–L5 (x = +0,55 a +1,45)
+    for (let i = 0; i < 5; i++) {
+      const vx = 1.38 - i * 0.185;
+      const vBody = new THREE.Mesh(new THREE.CylinderGeometry(0.138, 0.142, 0.125, 28), M.bone);
+      vBody.rotation.z = Math.PI / 2;
+      vBody.position.set(vx, -0.11, 0);
+      const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.134, 0.134, 0.042, 24), discMat);
+      disc.rotation.z = Math.PI / 2;
+      disc.position.set(vx - 0.088, -0.11, 0);
+      const transv = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.038, 0.46), M.bone);
+      transv.position.set(vx, -0.14, 0);
+      const spinous = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.14, 0.042), M.bone);
+      spinous.position.set(vx - 0.02, -0.22, 0);
+      skeletonGroup.add(vBody, disc, transv, spinous);
+    }
+
+    // (D) PELVE / QUADRIL: Ossos Ilíacos, Sacro e Articulações Coxofemorais (x = -0,35 a +0,55)
+    const sacrum = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.52, 24), M.bone);
+    sacrum.rotation.z = Math.PI / 2;
+    sacrum.scale.set(0.52, 1, 1.15);
+    sacrum.position.set(0.22, -0.12, 0);
+    skeletonGroup.add(sacrum);
+    for (const s of [-1, 1]) {
+      const ilium = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.085, 18, 36, Math.PI * 0.85), M.bone);
+      ilium.rotation.set(s * 0.35, Math.PI / 2 + s * 0.25, 0);
+      ilium.scale.set(1.15, 0.85, 0.65);
+      ilium.position.set(0.22, -0.02, s * 0.38);
+      const pubis = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.042, 16, 28), M.bone);
+      pubis.rotation.set(0.3, 0.2, 0);
+      pubis.position.set(-0.14, 0.05, s * 0.19);
+      const femHead = new THREE.Mesh(new THREE.SphereGeometry(0.135, 28, 24), M.bone);
+      femHead.position.set(-0.12, -0.01, s * 0.30);
+      const femNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.105, 0.26, 24), M.bone);
+      femNeck.position.set(-0.22, -0.01, s * 0.32);
+      femNeck.rotation.z = Math.PI / 2 - s * 0.45;
+      femNeck.rotation.y = s * 0.55;
+      skeletonGroup.add(ilium, pubis, femHead, femNeck);
+    }
+
+    // (E) MEMBROS INFERIORES: Fêmures, Joelhos e Tíbias (x = -4,30 a -0,20)
+    for (const s of [-1, 1]) {
+      const zLeg = s * 0.32;
+      const femShaft = new THREE.Mesh(new THREE.CylinderGeometry(BONE.rShaft, BONE.rShaft * 0.92, BONE.halfLen * 2, 48, 1, true), M.bone);
+      femShaft.rotation.z = Math.PI / 2;
+      femShaft.position.set(-1.20, 0, zLeg);
+      const femMarrow = new THREE.Mesh(new THREE.CylinderGeometry(BONE.rMarrow, BONE.rMarrow, BONE.halfLen * 1.65, 36), M.marrow);
+      femMarrow.rotation.z = Math.PI / 2;
+      femMarrow.position.set(-1.20, 0, zLeg);
+      const trochanter = new THREE.Mesh(new THREE.SphereGeometry(0.19, 28, 24), M.bone);
+      trochanter.scale.set(1.1, 0.85, 0.95);
+      trochanter.position.set(-0.32, 0, zLeg + s * 0.04);
+      const condyles = new THREE.Mesh(new THREE.SphereGeometry(0.21, 32, 24), M.bone);
+      condyles.scale.set(0.92, 0.88, 1.12);
+      condyles.position.set(-2.08, 0, zLeg);
+      const patella = new THREE.Mesh(new THREE.SphereGeometry(0.085, 20, 18), M.bone);
+      patella.scale.set(1.1, 0.55, 0.95);
+      patella.position.set(-2.14, 0.18, zLeg);
+      const tibiaShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.095, 1.72, 36), M.bone);
+      tibiaShaft.rotation.z = Math.PI / 2;
+      tibiaShaft.position.set(-3.12, -0.01, zLeg - s * 0.02);
+      const fibulaShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.038, 1.66, 20), M.bone);
+      fibulaShaft.rotation.z = Math.PI / 2;
+      fibulaShaft.position.set(-3.14, -0.04, zLeg + s * 0.09);
+      const footBones = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.36, 0.14), M.bone);
+      footBones.position.set(-4.15, 0.06, zLeg);
+      skeletonGroup.add(femShaft, femMarrow, trochanter, condyles, patella, tibiaShaft, fibulaShaft, footBones);
+    }
+
+    // Representações atômicas simplificadas (Bohr) no tecido mole (C/O/H, Z baixo) e nas costelas/osso torácico (Cálcio Ca, Z=20)
+    const atomsGroup = new THREE.Group();
+    atomsGroup.position.set(REGION_DEFS.thorax_pa.localX, 0, 0);
+    bodyPostureGroup.add(atomsGroup);
+    const atomModels = [];
+    function createAtomModel(pos, isCalcium) {
+      const g = new THREE.Group();
+      g.position.copy(pos);
+      const nucColor = isCalcium ? 0xffd700 : 0x38d8ff;
+      const baseEmissive = isCalcium ? 0.55 : 0.35;
+      const nucMat = new THREE.MeshPhysicalMaterial({
+        color: nucColor, emissive: nucColor, emissiveIntensity: baseEmissive, roughness: 0.18, metalness: 0.45, clearcoat: 0.6
+      });
+      const nuc = new THREE.Mesh(new THREE.SphereGeometry(isCalcium ? 0.040 : 0.028, 32, 32), nucMat);
+      g.add(nuc);
+      const shells = isCalcium ? [0.072, 0.108] : [0.064];
+      const eGeos = new THREE.SphereGeometry(0.012, 24, 24);
+      const eColor = isCalcium ? 0xffe066 : 0x7be8ff;
+      const eMat = new THREE.MeshStandardMaterial({ color: eColor, emissive: eColor, emissiveIntensity: 0.4, roughness: 0.25, metalness: 0.3 });
+      const torusMat = new THREE.MeshStandardMaterial({
+        color: nucColor, emissive: nucColor, emissiveIntensity: 0.25, roughness: 0.3, metalness: 0.5, transparent: true, opacity: isCalcium ? 0.55 : 0.38
+      });
+      const rings = [];
+      shells.forEach((r, idx) => {
+        const ringGrp = new THREE.Group();
+        ringGrp.rotation.set(rand(0, Math.PI), rand(0, Math.PI), rand(0, Math.PI));
+        const torus = new THREE.Mesh(
+          new THREE.TorusGeometry(r, 0.0025, 16, 64),
+          torusMat
+        );
+        ringGrp.add(torus);
+        const nE = isCalcium ? (idx === 0 ? 2 : 3) : 2;
+        for (let k = 0; k < nE; k++) {
+          const a = (k / nE) * Math.PI * 2;
+          const el = new THREE.Mesh(eGeos, eMat);
+          el.position.set(Math.cos(a) * r, Math.sin(a) * r, 0);
+          ringGrp.add(el);
+        }
+        g.add(ringGrp);
+        rings.push({ grp: ringGrp, speed: (idx === 0 ? 2.6 : -1.9) * (isCalcium ? 1.15 : 0.9) });
+      });
+      atomsGroup.add(g);
+      const worldPos = pos.clone().add(new THREE.Vector3(0, PATIENT.cy, 0));
+      atomModels.push({ grp: g, nucMat, rings, isCalcium, baseE: baseEmissive, pulse: 0, worldPos });
+      return g;
+    }
+    const caPositions = [
+      new THREE.Vector3(0.0, 0.04, 0.0),
+      new THREE.Vector3(0.28, -0.05, 0.05),
+      new THREE.Vector3(-0.28, 0.04, -0.05),
+      new THREE.Vector3(0.52, 0.06, 0.03),
+      new THREE.Vector3(-0.52, -0.06, -0.03),
+      new THREE.Vector3(0.08, -0.08, 0.02)
+    ];
+    caPositions.forEach((p) => createAtomModel(p, true));
+    const softPositions = [
+      new THREE.Vector3(-0.35, 0.20, 0.22),
+      new THREE.Vector3(0.36, 0.18, -0.22),
+      new THREE.Vector3(-0.32, -0.18, -0.24),
+      new THREE.Vector3(0.35, -0.20, 0.24),
+      new THREE.Vector3(-0.48, 0.03, 0.18),
+      new THREE.Vector3(0.48, 0.02, -0.18),
+      new THREE.Vector3(-0.18, 0.24, -0.16),
+      new THREE.Vector3(0.20, -0.22, 0.16)
+    ];
+    softPositions.forEach((p) => createAtomModel(p, false));
+
+    /* =====================================================================
+       ÁREA 3 — RECEPTOR 1: MESA BUCKY HORIZONTAL EM ESCALA REAL (212 cm = 10,6 unid.) + BANDEJA MÓVEL
+                RECEPTOR 2: ESTATIVA VERTICAL / BUCKY MURAL (SID = 180 cm) + CARRO RECEPTOR MÓVEL
+       ===================================================================== */
+    // --- 1. Mesa Bucky Horizontal (212 cm = 10,6 unid. no eixo X) ---
+    const tableTopY = PATIENT.cy - PATIENT.hy - 0.02; // y = 0.42
+    const table = new THREE.Mesh(new THREE.BoxGeometry(TABLE_LEN_UNITS, 0.06, 2.7), M.carbon);
+    table.position.y = tableTopY;
+    scene.add(table, edges(table, 0x00e5ff, 0.35));
+    // Trilhos laterais de alumínio do tampo flutuante da Mesa Bucky (10,6 unidades = 212 cm)
+    for (const zS of [-1.37, 1.37]) {
+      const sideRail = new THREE.Mesh(new THREE.BoxGeometry(TABLE_LEN_UNITS + 0.04, 0.08, 0.05), M.metalLight);
+      sideRail.position.set(0, tableTopY - 0.01, zS);
+      scene.add(sideRail);
+    }
+
+    // Bandeja Bucky Móvel da Mesa: agrupa Grade Antidifusora (gridGroup) e Detector DR (detBody e detScreen)
+    // para deslizar longitudinalmente em X acompanhando a região anatômica em estudo
+    const tableBuckyTrayGroup = new THREE.Group();
+    tableBuckyTrayGroup.position.x = state.buckyPos / SCENE_CM_PER_UNIT;
+    scene.add(tableBuckyTrayGroup);
+
+    const gridGroup = new THREE.Group();
+    tableBuckyTrayGroup.add(gridGroup);
+    const N_STRIPS = 44;
+    const strips = new THREE.InstancedMesh(new THREE.BoxGeometry(0.01, 0.08, DET_HALF * 2), M.lead, N_STRIPS);
+    const dummy = new THREE.Object3D();
+    for (let i = 0; i < N_STRIPS; i++) {
+      const x = ((i + 0.5) / N_STRIPS * 2 - 1) * DET_HALF;
+      dummy.position.set(x, GRID_Y, 0);
+      dummy.rotation.set(0, 0, Math.atan2(x, SID_TABLE_UNITS - GRID_Y)); // lamelas focalizadas no foco a 100 cm
+      dummy.updateMatrix();
+      strips.setMatrixAt(i, dummy.matrix);
+    }
+    gridGroup.add(strips);
+    const gridFrame = new THREE.Mesh(new THREE.BoxGeometry(DET_HALF * 2 + 0.08, 0.1, DET_HALF * 2 + 0.08), new THREE.MeshStandardMaterial({ color: 0x9ab0c0, metalness: 0.5, roughness: 0.4, transparent: true, opacity: 0.12, depthWrite: false }));
+    gridFrame.position.y = GRID_Y;
+    gridGroup.add(gridFrame, edges(gridFrame, 0x00e5ff, 0.6));
+
+    // Detector Digital DR (43×43 cm) solidário à Bandeja Bucky Móvel da Mesa
+    const detBody = new THREE.Mesh(new THREE.BoxGeometry(DET_HALF * 2 + 0.22, 0.14, DET_HALF * 2 + 0.22), M.metalDark);
+    detBody.position.y = DET_Y - 0.07;
+    tableBuckyTrayGroup.add(detBody, edges(detBody, 0x00e5ff, 0.7));
+
+    const detTex = new THREE.CanvasTexture(phys.imgCanvas);
+    detTex.colorSpace = THREE.SRGBColorSpace;
+    const detScreen = new THREE.Mesh(new THREE.PlaneGeometry(DET_HALF * 2, DET_HALF * 2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: detTex, color: 0xb8c4c8 }));
+    detScreen.position.y = DET_Y + 0.004;
+    tableBuckyTrayGroup.add(detScreen);
+
+    // Gabinete/Pedestal motorizado da Mesa Bucky Horizontal até o piso
+    const bucky = new THREE.Mesh(new THREE.BoxGeometry(5.6, DET_Y - 0.14 - FLOOR_Y, 1.75), M.metalDark);
+    bucky.position.y = (DET_Y - 0.14 + FLOOR_Y) / 2;
+    scene.add(bucky, edges(bucky, 0x00e5ff, 0.28));
+    const buckyBase = new THREE.Mesh(new THREE.BoxGeometry(6.0, 0.16, 2.05), M.metalLight);
+    buckyBase.position.y = FLOOR_Y + 0.08;
+    scene.add(buckyBase);
+
+    // Linha de cota técnica vertical mostrando SID / DFoFi (Ponto Focal → Detector da Mesa Bucky)
+    const sidTableLineGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-1.55, FS.y, 0.9), new THREE.Vector3(-1.55, DET_Y, 0.9)]);
+    const sidTableLine = new THREE.Line(sidTableLineGeo, lineMat(0x00e5ff, 0.5));
+    scene.add(sidTableLine);
+    const sidTableTopTick = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-1.7, 0, 0.9), new THREE.Vector3(-1.4, 0, 0.9)]), lineMat(0x00e5ff, 0.75));
+    sidTableTopTick.position.y = FS.y;
+    const sidTableBotTick = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-1.7, DET_Y, 0.9), new THREE.Vector3(-1.4, DET_Y, 0.9)]), lineMat(0x00e5ff, 0.75));
+    scene.add(sidTableTopTick, sidTableBotTick);
+
+    // --- 2. Estativa Vertical (Bucky Mural) na lateral direita a 180 cm (9,0 unid.) do tubo ---
+    const wallBucky = new THREE.Group();
+    wallBucky.position.set(SID_WALL_UNITS, 0, 0);
+    wallBucky.rotation.set(0, 0, 0);
+    scene.add(wallBucky);
+    // Base no chão + Plataforma ortostática de apoio para os pés do paciente em pé na frente do Bucky Mural
+    const wbBase = new THREE.Mesh(new THREE.BoxGeometry(0.90, 0.14, 1.35), M.metalLight);
+    wbBase.position.set(0.38, FLOOR_Y + 0.07, 0);
+    wallBucky.add(wbBase);
+    const wbFootPlatform = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.24, 1.65), M.metalDark);
+    wbFootPlatform.position.set(-0.56, FLOOR_Y + 0.12, 0);
+    wallBucky.add(wbFootPlatform, edges(wbFootPlatform, 0x00e5ff, 0.45));
+    const wbColH = 7.6 - FLOOR_Y;
+    const wbCol = new THREE.Mesh(new THREE.BoxGeometry(0.38, wbColH, 0.48), M.metalDark);
+    wbCol.position.set(0.46, FLOOR_Y + wbColH / 2, 0);
+    wallBucky.add(wbCol, edges(wbCol, 0x00e5ff, 0.42));
+    // Trilhos guias verticais cromados na coluna da estativa vertical
+    for (const zR of [-0.18, 0.18]) {
+      const wbRail = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, wbColH - 0.2, 32), M.metalLight);
+      wbRail.position.set(0.24, FLOOR_Y + wbColH / 2, zR);
+      wallBucky.add(wbRail);
+    }
+
+    // Conjunto Receptor Vertical Móvel (wbReceptorGroup): ajusta sua altura Y para alinhar com a região anatômica selecionada
+    const wbReceptorGroup = new THREE.Group();
+    wbReceptorGroup.position.y = WB_REC_Y;
+    wallBucky.add(wbReceptorGroup);
+    const wbCarriage = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.68, 0.62), M.metalLight);
+    wbCarriage.position.set(0.25, 0, 0);
+    wbReceptorGroup.add(wbCarriage);
+    const wbFrame = new THREE.Mesh(new THREE.BoxGeometry(0.20, DET_HALF * 2 + 0.24, DET_HALF * 2 + 0.24), M.metalDark);
+    wbFrame.position.set(0.06, 0, 0);
+    wbReceptorGroup.add(wbFrame, edges(wbFrame, 0x00e5ff, 0.68));
+    const wbStrips = new THREE.InstancedMesh(new THREE.BoxGeometry(0.06, 0.01, DET_HALF * 2), M.lead, N_STRIPS);
+    for (let i = 0; i < N_STRIPS; i++) {
+      const yOff = ((i + 0.5) / N_STRIPS * 2 - 1) * DET_HALF;
+      dummy.position.set(-0.08, yOff, 0);
+      dummy.rotation.set(0, 0, 0);
+      dummy.updateMatrix();
+      wbStrips.setMatrixAt(i, dummy.matrix);
+    }
+    wbReceptorGroup.add(wbStrips);
+    const wbActive = new THREE.Mesh(
+      new THREE.PlaneGeometry(DET_HALF * 2, DET_HALF * 2).rotateY(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ map: detTex, color: 0xb8c4c8 })
+    );
+    wbActive.position.set(-0.042, 0, 0);
+    wbReceptorGroup.add(wbActive);
+    wbReceptorGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-0.045, -DET_HALF * 0.85, 0), new THREE.Vector3(-0.045, DET_HALF * 0.85, 0)]), lineMat(0x00e5ff, 0.65)));
+    wbReceptorGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-0.045, 0, -DET_HALF * 0.85), new THREE.Vector3(-0.045, 0, DET_HALF * 0.85)]), lineMat(0x00e5ff, 0.65)));
+    // Linha de referência superior do campo torácico no Bucky Mural (~5 cm acima dos ombros, com RC centralizado em T7)
+    const wbTopShoulderRef = new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-0.048, 0.875, -DET_HALF * 0.82), new THREE.Vector3(-0.048, 0.875, DET_HALF * 0.82)]),
+      lineMat(0xffd166, 0.72)
+    );
+    wbReceptorGroup.add(wbTopShoulderRef);
+
+    // Linha de cota técnica horizontal indicando a distância até a Estativa Vertical (Bucky Mural)
+    const sidWallLineGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, WB_REC_Y, -1.25), new THREE.Vector3(SID_WALL_UNITS, WB_REC_Y, -1.25)]);
+    const sidWallLine = new THREE.Line(sidWallLineGeo, lineMat(0x00e5ff, 0.42));
+    scene.add(sidWallLine);
+    const sidWallLeftTick = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, WB_REC_Y - 0.18, -1.25), new THREE.Vector3(0, WB_REC_Y + 0.18, -1.25)]), lineMat(0x00e5ff, 0.7));
+    const sidWallRightTick = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(SID_WALL_UNITS, WB_REC_Y - 0.18, -1.25), new THREE.Vector3(SID_WALL_UNITS, WB_REC_Y + 0.18, -1.25)]), lineMat(0x00e5ff, 0.7));
+    scene.add(sidWallLeftTick, sidWallRightTick);
+
+    /* ---------- PISO DA SALA HOSPITALAR ---------- */
+    const floor = new THREE.Mesh(new THREE.CircleGeometry(34, 64), new THREE.MeshStandardMaterial({ color: 0x050b12, metalness: 0.6, roughness: 0.5 }));
+    floor.rotation.x = -Math.PI / 2; floor.position.y = FLOOR_Y;
+    scene.add(floor);
+    const gridHelper = new THREE.GridHelper(64, 64, 0x0b4f5e, 0x0a2630);
+    gridHelper.position.y = FLOOR_Y + 0.01;
+    scene.add(gridHelper);
+    const zoneRing = new THREE.Mesh(new THREE.RingGeometry(11.2, 11.4, 96), new THREE.MeshBasicMaterial({ color: 0xffb020, transparent: true, opacity: 0.32, side: THREE.DoubleSide }));
+    zoneRing.rotation.x = -Math.PI / 2; zoneRing.position.y = FLOOR_Y + 0.02;
+    scene.add(zoneRing);
+
+    /* ---------- RÓTULOS 3D (ESPAÇADOS VERTICALMENTE E COM OCULTAÇÃO DINÂMICA ANTI-COLISÃO) ---------- */
+    scene.updateMatrixWorld(true);
+    // Rótulos micro (visíveis somente na Câmera 1: Interior da Ampola, espaçados vertical e horizontalmente)
+    addLabel(tube, 'Ampola de vidro (vácuo)', new THREE.Vector3(-1.35, 1.88, 0.15), '', 'tube');
+    addLabel(tube, 'Fole de Expansão do Óleo', new THREE.Vector3(-3.32, 1.38, 0.25), 'warm', 'tube');
+    addLabel(tube, 'Óleo Mineral Isolante (Dielétrico)', new THREE.Vector3(0.05, -1.68, 0.35), 'warm', 'tube');
+    addLabel(cathode, 'Cátodo (−)', new THREE.Vector3(-1.35, 1.05, 0.0), '', 'tube');
+    addLabel(cathode, 'Filamento · W (fino/grosso)', new THREE.Vector3(-1.55, 0.08, 0.35), 'warm', 'tube');
+    addLabel(cathode, 'Capa focalizadora · Ni', new THREE.Vector3(-1.15, -0.88, 0.35), '', 'tube');
+    addLabel(anode, 'Ânodo giratório (+)', new THREE.Vector3(0.45, 1.85, 0.0), '', 'tube');
+    addLabel(anode, 'Pista focal · W (Ponto Focal)', new THREE.Vector3(0.15, 0.72, 0.35), 'warm', 'tube');
+    addLabel(anode, 'Base/rotor · Cu', new THREE.Vector3(2.35, 0.95, 0.25), 'cu', 'tube');
+    addLabel(anode, 'Estator de indução', new THREE.Vector3(2.45, -0.95, 0.25), '', 'tube');
+    addLabel(headAssembly, 'Filtro 2,5 mm Al + Colimador', new THREE.Vector3(0.0, -0.46, 0.32), '', 'tube');
+
+    // Rótulos anatômicos e atômicos (visíveis na Câmera 2: Interação no Paciente, centrados na anatomia torácica)
+    const lblThoraxPA = addLabel(bodyPostureGroup, 'Tórax · Pulmões, Coração, Arco Aórtico e Costelas', new THREE.Vector3(2.22, 0.44, -0.16), 'bio', 'patient');
+    lblThoraxPA.userData.reg = 'thorax_pa';
+    const lblTrachea = addLabel(bodyPostureGroup, 'Traqueia + Carina (Bifurcação Brônquica)', new THREE.Vector3(2.68, 0.18, 0.0), 'zone', 'patient');
+    lblTrachea.userData.reg = 'thorax_lat';
+    const lblT7 = addLabel(bodyPostureGroup, 'Vértebra T7 · Alvo do Raio Central (RC)', new THREE.Vector3(2.15, -0.34, 0.0), 'warm', 'patient');
+    lblT7.userData.reg = 'thorax_pa';
+    addLabel(atomsGroup, 'Tecido mole (Z<sub>ef</sub> ≈ 7,4 · Compton)', new THREE.Vector3(-0.52, 0.46, 0.28), '', 'patient');
+    addLabel(atomsGroup, 'Átomo de Cálcio · Ca (Z=20 · Fotoelétrico)', new THREE.Vector3(0.52, -0.42, 0.22), 'warm', 'patient');
+
+    // Rótulos macro da sala hospitalar (visíveis na Câmera 3: Visão Geral da Sala, bem espaçados e sem sobreposição no centro)
+    addLabel(headAssembly, 'Cabeçote Blindado · Cúpula (~45 cm)', new THREE.Vector3(0.45, 1.35, 0.25), 'zone', 'room');
+    const rcLabelObj = addLabel(headAssembly, 'Raio Central (RC) · Laser 0°', new THREE.Vector3(0.85, -2.15, 0.22), 'warm', 'room');
+    addLabel(tableBuckyTrayGroup, 'Bandeja Bucky Móvel · Grade 10:1 + Detector DR (0°)', new THREE.Vector3(0.0, DET_Y - 1.15, 1.35), 'zone', 'room');
+    const sidTableLabelObj = addLabel(scene, 'DFoFi / SID Mesa = 100 cm', new THREE.Vector3(-3.35, (FS.y + DET_Y) / 2, 0.9), 'warm', 'room');
+    sidTableLabelObj.userData.rec = 'table';
+    addLabel(wbReceptorGroup, 'Estativa Vertical · Bucky Mural Móvel (90°)', new THREE.Vector3(0.55, 1.85, 0), 'zone', 'room');
+    const sidWallLabelObj = addLabel(scene, 'DFoFi Horizontal = 180 cm (Bucky Mural)', new THREE.Vector3(SID_WALL_UNITS * 0.52, WB_REC_Y + 1.15, -1.25), 'warm', 'room');
+    sidWallLabelObj.userData.rec = 'wall';
+
+      return {
+        renderer, labelRenderer, scene, camera, controls, composer, FS, M, labels, glowTex,
+        headAssembly, tube, spin, filaments, housingFrontWall, housingRingFrontMat,
+        bellowsAccordionGrp, bellowsCap, bellowsMat, BELLOWS_BASE_LEN, colShuttersX, colShuttersZ,
+        apUp, apLo, colFieldGroup, colProjGroup, colSkinProjGroup, rcLaserLine, rcSpotGroup, beamCone,
+        beamLine, beamLineMat, focalGlow, focalLight, filamentLight, glassProfile, OIL_ARC,
+        tableBuckyTrayGroup, wbReceptorGroup, strips, wbStrips, sidTableLine, sidTableTopTick,
+        sidTableBotTick, sidWallLine, sidWallLeftTick, sidTableLabelObj,
+        sidWallLabelObj, rcLabelObj, detTex, patient, bodyPostureGroup, headCervicalGroup,
+        leftArmFullGroup, rightArmFullGroup, leftElbowGroup, rightElbowGroup, leftScapGroup,
+        rightScapGroup, leftScapSurfaceMark, rightScapSurfaceMark, backLandmarksGroup,
+        rightDiaphragm, leftDiaphragm, leftLungMesh, rightLungMesh, heartMesh, t7TargetRing,
+        atomsGroup, atomModels, standColumnGroup, standArmGroup
+      };
+    }
+
+    function __build3DStage2(THREE, _3d, vecs) {
+      const { scene, FS, glowTex, headAssembly, tube, tableBuckyTrayGroup, atomModels, filaments, glassProfile, OIL_ARC } = _3d;
+      const { _v, _w, _u, _prev, _fp, _cloudOff, _beamAxis } = vecs;
+    function makeCloud(max, size) {
+      const g = new THREE.BufferGeometry();
+      const pos = new Float32Array(max * 3), col = new Float32Array(max * 3);
+      for (let i = 0; i < max; i++) pos[i * 3 + 1] = -999;
+      g.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
+      g.setAttribute('color', new THREE.BufferAttribute(col, 3).setUsage(THREE.DynamicDrawUsage));
+      const m = new THREE.PointsMaterial({ size, map: glowTex, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true });
+      const pts = new THREE.Points(g, m);
+      pts.frustumCulled = false; pts.renderOrder = 10;
+      scene.add(pts);
+      return pts;
+    }
+
+    // --- fótons ---
+    const MAX_PH = 1400;
+    const photons = Array.from({ length: MAX_PH }, () => ({ alive: false, p: new THREE.Vector3(), d: new THREE.Vector3(), E: 0, sc: false, c: new THREE.Color(), trail: 0, age: 0 }));
+    const phPoints = makeCloud(MAX_PH, 0.085);
+    const trailGeo = new THREE.BufferGeometry();
+    trailGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(MAX_PH * 6), 3).setUsage(THREE.DynamicDrawUsage));
+    trailGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(MAX_PH * 6), 3).setUsage(THREE.DynamicDrawUsage));
+    const phTrails = new THREE.LineSegments(trailGeo, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+    phTrails.frustumCulled = false; phTrails.renderOrder = 9;
+    scene.add(phTrails);
+
+    // --- elétrons do feixe (escalados para a ampola real dentro do cabeçote) ---
+    const MAX_E = 700;
+    const electrons = Array.from({ length: MAX_E }, () => ({ alive: false, s: new THREE.Vector3(), e: new THREE.Vector3(), t: 0, dur: 1, p: new THREE.Vector3() }));
+    const ePoints = makeCloud(MAX_E, 0.022);
+
+    // --- elétrons secundários (fotoelétrons / recuo Compton) ---
+    const MAX_S = 300;
+    const secondaries = Array.from({ length: MAX_S }, () => ({ alive: false, p: new THREE.Vector3(), v: new THREE.Vector3(), life: 0, max: 1, c: new THREE.Color() }));
+    const sPoints = makeCloud(MAX_S, 0.062);
+
+    // --- nuvem de carga espacial (quantidade proporcional ao mAs, escalada para a capa focalizadora) ---
+    const N_CLOUD = 420;
+    const cloud = Array.from({ length: N_CLOUD }, () => ({ dir: new THREE.Vector3().randomDirection(), ph: rand(0, 6.28), w: rand(1.5, 4.5), r: rand(0.28, 1) }));
+    const cPoints = makeCloud(N_CLOUD, 0.019);
+
+    // --- flashes de interação ---
+    const flashes = [];
+    for (let i = 0; i < 140; i++) {
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+      s.visible = false; s.renderOrder = 11; scene.add(s);
+      flashes.push({ s, life: 0, max: 1, s0: 0.1, s1: 0.3 });
+    }
+    let flashCursor = 0;
+    function flash(pos, color, s0 = 0.08, s1 = 0.35, life = 0.45) {
+      const f = flashes[flashCursor = (flashCursor + 1) % flashes.length];
+      f.s.position.copy(pos); f.s.material.color.set(color); f.s.visible = true;
+      f.life = 0; f.max = life; f.s0 = s0; f.s1 = s1;
+    }
+    let secCursor = 0;
+    function spawnSecondary(pos, dir, color, speed, life) {
+      for (let n = 0; n < MAX_S; n++) {
+        const s = secondaries[secCursor = (secCursor + 1) % MAX_S];
+        if (s.alive) continue;
+        s.alive = true; s.p.copy(pos); s.v.copy(dir).multiplyScalar(speed); s.life = 0; s.max = life; s.c.set(color);
+        return;
+      }
+    }
+
+    // Cores visuais claras das 3 interações:
+    // 1. Transmissão Direta = Fótons Azuis (#29b6ff)
+    // 2. Efeito Fotoelétrico = Fótons Dourados (#ffd700) — absorção total + ejeção de fotoelétron dourado
+    // 3. Efeito Compton = Fótons Vermelhos (#ff2a4b) — espalhamento + elétron Compton de recuo
+    const COL_PE = new THREE.Color(0xffd700);
+    const COL_SCATTER = new THREE.Color(0xff2a4b);
+    function energyColor(E, out) {
+      const t = clamp((E - 15) / 100, 0, 1);
+      return out.setHSL(0.55 - 0.05 * t, 0.96, 0.54 + 0.14 * t); // tons de azul brilhante (Transmissão Direta)
+    }
+
+    function pulseNearestAtom(pos, preferCalcium) {
+      let best = null, bestD = 999;
+      for (const a of atomModels) {
+        if (preferCalcium !== null && a.isCalcium !== preferCalcium) continue;
+        const d = a.worldPos.distanceToSquared(pos);
+        if (d < bestD) { bestD = d; best = a; }
+      }
+      if (best) best.pulse = 1.0;
+      return best;
+    }
+
+    let phCursor = 0;
+    function emitPhoton() {
+      let ph = null;
+      for (let n = 0; n < MAX_PH; n++) { const c = photons[phCursor = (phCursor + 1) % MAX_PH]; if (!c.alive) { ph = c; break; } }
+      if (!ph) return;
+      const fsz = (state.focus === 'fine' ? 0.025 : 0.07) * TUBE_SCALE;
+      // Posição inicial no Ponto Focal (local em headAssembly → mundo)
+      ph.p.set(rand(-fsz, fsz) * 0.4, 0, rand(-fsz, fsz)).applyMatrix4(headAssembly.matrixWorld);
+      // Restringe a emissão dos fótons exatamente à janela retangular colimada (colX × colZ)
+      const halfColX = DET_HALF * clamp((state.colX || 35) / 43, 8 / 43, 1);
+      const halfColZ = DET_HALF * clamp((state.colZ || 35) / 43, 8 / 43, 1);
+      let tx, tz;
+      do { tx = rand(-halfColX, halfColX); tz = rand(-halfColZ, halfColZ); } while (Math.random() > heel(tx));
+      const sidUnits = state.currentSid / SCENE_CM_PER_UNIT;
+      // Direção dentro do Campo de Colimação que gira solidário ao cabeçote (headAssembly)
+      ph.d.set(tx, -sidUnits, tz).normalize().transformDirection(headAssembly.matrixWorld);
+      ph.E = phys.sampleEnergy(); ph.sc = false; ph.peHold = 0; ph.trail = 0; ph.age = 0; ph.alive = true;
+      energyColor(ph.E, ph.c);
+      state.stats.emitted++;
+    }
+    /** gira o vetor d por um ângulo polar θ com azimute aleatório */
+    function deflect(d, cosT) {
+      const sinT = Math.sqrt(Math.max(0, 1 - cosT * cosT)), phi = rand(0, Math.PI * 2);
+      _u.set(Math.abs(d.x) < 0.9 ? 1 : 0, Math.abs(d.x) < 0.9 ? 0 : 1, 0).cross(d).normalize();
+      _w.crossVectors(d, _u);
+      return d.multiplyScalar(cosT).addScaledVector(_u, sinT * Math.cos(phi)).addScaledVector(_w, sinT * Math.sin(phi)).normalize();
+    }
+    function photoelectric(ph, m) {
+      // Efeito Fotoelétrico (Fótons Dourados — Absorção Total):
+      // O fóton assume cor dourada no átomo atingido, é totalmente absorvido (desaparece) e ejeta um fotoelétron da camada interna
+      if (m === 2) {
+        const nearCa = pulseNearestAtom(ph.p, true);
+        if (nearCa && nearCa.worldPos.distanceToSquared(ph.p) < 0.14) {
+          ph.p.lerp(nearCa.worldPos, 0.55);
+        }
+      } else {
+        pulseNearestAtom(ph.p, false);
+      }
+      ph.c.copy(COL_PE);
+      ph.peHold = 0.09; // brilha em dourado no átomo por uma fração de segundo antes de desaparecer completamente
+      state.stats.pe++; if (m === 2) state.stats.peBone++;
+      flash(ph.p, 0xffd700, 0.08, 0.36, 0.50);
+      // Ejeta um fotoelétron dourado da camada interna
+      spawnSecondary(ph.p, _v.randomDirection(), 0xffd700, 0.92, 0.50);
+    }
+    function compton(ph) {
+      // Efeito Compton (Fótons Vermelhos — Espalhamento):
+      // Colide com elétron periférico, ejeta o elétron Compton e muda de direção em ângulo espalhado (fóton vermelho)
+      pulseNearestAtom(ph.p, false);
+      const kE = ph.E / 511;
+      let cosT, P;
+      for (; ;) {
+        cosT = 2 * Math.random() - 1;
+        P = 1 / (1 + kE * (1 - cosT));
+        if (Math.random() < P * P * (P + 1 / P - (1 - cosT * cosT)) / 2) break;
+      }
+      // Garante um desvio angular visível para demonstrar a radiação espalhada oblíqua
+      if (cosT > 0.94) cosT = rand(-0.6, 0.88);
+      const E0 = ph.E, E1 = E0 * P;
+      const dIn = _v.copy(ph.d);
+      deflect(ph.d, cosT);
+      // Elétron Compton ejetado — conservação de momento (p_e = p_in − p_out)
+      const eDir = dIn.multiplyScalar(E0).addScaledVector(ph.d, -E1).normalize();
+      spawnSecondary(ph.p, eDir, 0x5dff8a, 0.78, 0.45);
+      ph.E = E1; ph.sc = true; ph.c.copy(COL_SCATTER);
+      state.stats.compton++;
+      flash(ph.p, 0xff2a4b, 0.055, 0.26, 0.40);
+    }
+
+    let eCursor = 0;
+    function emitElectron() {
+      let el = null;
+      for (let n = 0; n < MAX_E; n++) { const c = electrons[eCursor = (eCursor + 1) % MAX_E]; if (!c.alive) { el = c; break; } }
+      if (!el) return;
+      const f = filaments[state.focus];
+      f.coil.getWorldPosition(el.s);
+      _v.set(0.028 * TUBE_SCALE, rand(-0.028, 0.028) * TUBE_SCALE, rand(-0.5, 0.5) * f.len * TUBE_SCALE).applyQuaternion(headAssembly.quaternion);
+      el.s.add(_v);
+      const fsz = (state.focus === 'fine' ? 0.025 : 0.07) * TUBE_SCALE;
+      el.e.set(-0.015 * TUBE_SCALE, rand(-0.01, 0.01) * TUBE_SCALE, rand(-fsz, fsz)).applyMatrix4(headAssembly.matrixWorld);
+      el.t = 0;
+      // velocidade dos elétrons diretamente proporcional à diferença de potencial (kVp)
+      const speedFactor = 0.65 + 1.85 * ((state.kvp - 40) / 85); // 0.65x em 40 kVp até 2.50x em 125 kVp
+      el.dur = 0.26 / speedFactor;
+      el.alive = true;
+    }
+
+    /* ============================ UPDATE PARTÍCULAS ============================ */
+    const STEP = 0.035, TRAIL_LEN = 0.36;
+    function updatePhotons(dt) {
+      const pos = phPoints.geometry.attributes.position.array, col = phPoints.geometry.attributes.color.array;
+      const tp = trailGeo.attributes.position.array, tc = trailGeo.attributes.color.array;
+      _beamAxis.set(0, -1, 0).applyQuaternion(headAssembly.quaternion);
+      for (let i = 0; i < MAX_PH; i++) {
+        const ph = photons[i];
+        if (ph.alive) {
+          if (ph.peHold > 0) {
+            ph.peHold -= dt;
+            if (ph.peHold <= 0) ph.alive = false;
+          } else {
+            ph.age += dt;
+            let dist = PHOTON_SPEED * dt;
+            while (dist > 0 && ph.alive && ph.peHold <= 0) {
+              const step = Math.min(STEP, dist); dist -= step;
+              _prev.copy(ph.p);
+              ph.p.addScaledVector(ph.d, step);
+              // Filtro de Alumínio (2,5 mm Al) na saída do cabeçote (solidário à rotação do cabeçote)
+              const prevAlong = _v.subVectors(_prev, FS).dot(_beamAxis);
+              const currAlong = _v.subVectors(ph.p, FS).dot(_beamAxis);
+              if (prevAlong < FILTER_LOCAL_DIST && currAlong >= FILTER_LOCAL_DIST) {
+                const muAl = 2.7 * (0.15 + 25000 / (ph.E * ph.E * ph.E));
+                const transAl = Math.exp(-muAl * 0.25); // transmissão em 2,5 mm de Al
+                if (Math.random() > transAl) {
+                  ph.alive = false;
+                  state.stats.filtered++;
+                  flash(ph.p, 0x00e5ff, 0.025, 0.12, 0.30);
+                  break;
+                }
+              }
+              const m = phys.materialAt(ph.p.x, ph.p.y, ph.p.z);
+              if (m) {
+                const mu = muAt(ph.E, m), tot = mu.pe + mu.c;
+                if (Math.random() < 1 - Math.exp(-tot * step * UNIT_CM)) {
+                  if (Math.random() < mu.pe / tot) photoelectric(ph, m); else compton(ph);
+                  if (!ph.alive || ph.peHold > 0) break;
+                }
+              }
+              // Receptor 1 — Mesa Bucky Horizontal (Bandeja Bucky Móvel): Grade Antidifusora + Detector Digital
+              const trayX = tableBuckyTrayGroup.position.x;
+              if (state.grid && _prev.y > GRID_Y && ph.p.y <= GRID_Y && Math.abs(ph.p.x - trayX) <= DET_HALF * 1.35 && Math.abs(ph.p.z) <= DET_HALF) {
+                const ideal = _v.subVectors(ph.p, FS).normalize();
+                if (ph.sc || ideal.dot(ph.d) < Math.cos(GRID_ACCEPT) || Math.random() < 0.22) {
+                  ph.alive = false; state.stats.grid++;
+                  flash(ph.p, 0xff7b00, 0.04, 0.18, 0.35);
+                  break;
+                }
+              }
+              if (_prev.y > DET_Y && ph.p.y <= DET_Y && Math.abs(ph.p.x - trayX) <= DET_HALF * 1.35 && Math.abs(ph.p.z) <= DET_HALF) {
+                ph.alive = false; state.stats.detected++;
+                flash(ph.p, ph.sc ? 0xff2a4b : 0x29b6ff, 0.03, 0.14, 0.30);
+                break;
+              }
+              // Receptor 2 — Estativa Vertical (Bucky Mural): Grade Antidifusora + Detector Digital
+              if (state.grid && _prev.x < WALL_GRID_X && ph.p.x >= WALL_GRID_X && Math.abs(ph.p.y - WB_REC_Y) <= DET_HALF * 1.2 && Math.abs(ph.p.z) <= DET_HALF) {
+                const ideal = _v.subVectors(ph.p, FS).normalize();
+                if (ph.sc || ideal.dot(ph.d) < Math.cos(GRID_ACCEPT) || Math.random() < 0.22) {
+                  ph.alive = false; state.stats.grid++;
+                  flash(ph.p, 0xff7b00, 0.04, 0.18, 0.35);
+                  break;
+                }
+              }
+              if (_prev.x < WALL_DET_X && ph.p.x >= WALL_DET_X && Math.abs(ph.p.y - WB_REC_Y) <= DET_HALF * 1.2 && Math.abs(ph.p.z) <= DET_HALF) {
+                ph.alive = false; state.stats.detected++;
+                flash(ph.p, ph.sc ? 0xff2a4b : 0x29b6ff, 0.03, 0.14, 0.30);
+                break;
+              }
+              if (ph.p.y < FLOOR_Y || ph.p.y > 14 || Math.abs(ph.p.x) > 14 || Math.abs(ph.p.z) > 14 || ph.age > 4) { ph.alive = false; break; }
+            }
+            ph.trail = Math.min(TRAIL_LEN, ph.trail + PHOTON_SPEED * dt);
+          }
+        }
+        const o = i * 3, t = i * 6;
+        if (ph.alive) {
+          pos[o] = ph.p.x; pos[o + 1] = ph.p.y; pos[o + 2] = ph.p.z;
+          const b = ph.peHold > 0 ? 1.25 : (ph.sc ? 1.15 : 1.1);
+          col[o] = ph.c.r * b; col[o + 1] = ph.c.g * b; col[o + 2] = ph.c.b * b;
+          tp[t] = ph.p.x - ph.d.x * ph.trail; tp[t + 1] = ph.p.y - ph.d.y * ph.trail; tp[t + 2] = ph.p.z - ph.d.z * ph.trail;
+          tp[t + 3] = ph.p.x; tp[t + 4] = ph.p.y; tp[t + 5] = ph.p.z;
+          tc[t] = 0; tc[t + 1] = 0; tc[t + 2] = 0;
+          tc[t + 3] = ph.c.r; tc[t + 4] = ph.c.g; tc[t + 5] = ph.c.b;
+        } else {
+          pos[o + 1] = -999; tp[t + 1] = -999; tp[t + 4] = -999;
+        }
+      }
+      phPoints.geometry.attributes.position.needsUpdate = true;
+      phPoints.geometry.attributes.color.needsUpdate = true;
+      trailGeo.attributes.position.needsUpdate = true;
+      trailGeo.attributes.color.needsUpdate = true;
+    }
+    function updateElectrons(dt) {
+      const pos = ePoints.geometry.attributes.position.array, col = ePoints.geometry.attributes.color.array;
+      for (let i = 0; i < MAX_E; i++) {
+        const el = electrons[i], o = i * 3;
+        if (el.alive) {
+          el.t += dt / el.dur;
+          if (el.t >= 1) {
+            el.alive = false;
+            // Impacto no ânodo: ~99% conversão térmica + emissão do feixe cônico de fótons de raios X
+            state.impactGlow = Math.min(1, state.impactGlow + 0.085);
+            if (Math.random() < 0.25) flash(el.e, 0xff4818, 0.014, 0.055, 0.18);
+            const kv = state.kvp / 125;
+            const nPh = (0.45 + 1.35 * kv * kv) * (0.65 + 0.7 * (state.mas / 100));
+            state.emitAcc = (state.emitAcc || 0) + nPh;
+            while (state.emitAcc >= 1) { emitPhoton(); state.emitAcc--; }
+          }
+          else {
+            const s = el.t * el.t;                       // aceleração uniforme no campo elétrico (kVp)
+            el.p.lerpVectors(el.s, el.e, s);
+            pos[o] = el.p.x; pos[o + 1] = el.p.y; pos[o + 2] = el.p.z;
+            const b = 0.55 + 0.65 * s;
+            col[o] = 0.22 * b; col[o + 1] = 0.82 * b; col[o + 2] = 1.0 * b;
+            continue;
+          }
+        }
+        pos[o + 1] = -999;
+      }
+      ePoints.geometry.attributes.position.needsUpdate = true;
+      ePoints.geometry.attributes.color.needsUpdate = true;
+    }
+    function updateSecondaries(dt) {
+      const pos = sPoints.geometry.attributes.position.array, col = sPoints.geometry.attributes.color.array;
+      for (let i = 0; i < MAX_S; i++) {
+        const s = secondaries[i], o = i * 3;
+        if (s.alive) {
+          s.life += dt;
+          if (s.life >= s.max) s.alive = false;
+          else {
+            s.p.addScaledVector(s.v, dt);
+            s.v.multiplyScalar(Math.exp(-dt * 4));          // perde energia rapidamente (alcance curto)
+            s.v.add(_v.randomDirection().multiplyScalar(dt * 1.5));
+            const f = 1 - s.life / s.max;
+            pos[o] = s.p.x; pos[o + 1] = s.p.y; pos[o + 2] = s.p.z;
+            col[o] = s.c.r * f * 1.1; col[o + 1] = s.c.g * f * 1.1; col[o + 2] = s.c.b * f * 1.1;
+            continue;
+          }
+        }
+        pos[o + 1] = -999;
+      }
+      sPoints.geometry.attributes.position.needsUpdate = true;
+      sPoints.geometry.attributes.color.needsUpdate = true;
+    }
+    function updateCloud(time) {
+      const pos = cPoints.geometry.attributes.position.array, col = cPoints.geometry.attributes.color.array;
+      const f = filaments[state.focus];
+      f.coil.getWorldPosition(_fp);
+      const h = clamp((state.filament - 0.15) / 0.85, 0, 1);
+      const deplete = state.phase === 'exposing' ? 0.52 : 1;
+      // Quantidade de elétrons na nuvem (carga espacial) proporcional ao slider de mAs e ao aquecimento
+      const masFrac = (state.mas - 1) / 99;
+      const targetCount = Math.round((28 + Math.round(masFrac * (N_CLOUD - 28))) * h);
+      const spreadMas = 0.8 + 0.45 * masFrac;
+      for (let i = 0; i < N_CLOUD; i++) {
+        const o = i * 3;
+        if (i >= targetCount) {
+          pos[o + 1] = -999;
+          continue;
+        }
+        const c = cloud[i];
+        const r = (0.035 + 0.115 * h * spreadMas) * c.r * (0.75 + 0.25 * Math.sin(time * c.w + c.ph)) * TUBE_SCALE;
+        // Represada dentro da cavidade da capa focalizadora de níquel à frente do filamento (gira junto com headAssembly)
+        _cloudOff.set(
+          0.045 * TUBE_SCALE + Math.abs(c.dir.x) * r * 1.35,
+          c.dir.y * r * 0.9,
+          c.dir.z * (r * 0.85 + f.len * TUBE_SCALE * 0.48)
+        ).applyQuaternion(headAssembly.quaternion);
+        pos[o] = _fp.x + _cloudOff.x;
+        pos[o + 1] = _fp.y + _cloudOff.y;
+        pos[o + 2] = _fp.z + _cloudOff.z;
+        const b = h * (0.65 + 0.35 * masFrac) * deplete;
+        col[o] = 0.25 * b; col[o + 1] = 0.8 * b; col[o + 2] = 0.98 * b;
+      }
+      cPoints.geometry.attributes.position.needsUpdate = true;
+      cPoints.geometry.attributes.color.needsUpdate = true;
+    }
+    function updateFlashes(dt) {
+      for (const f of flashes) {
+        if (!f.s.visible) continue;
+        f.life += dt;
+        if (f.life >= f.max) { f.s.visible = false; continue; }
+        const t = f.life / f.max;
+        const sc = f.s0 + (f.s1 - f.s0) * Math.sqrt(t);
+        f.s.scale.set(sc, sc, sc);
+        f.s.material.opacity = (1 - t) * 0.72;
+      }
+    }
+
+    // --- Micropartículas sutis de convecção térmica circulando no Óleo Mineral Isolante (fora da ampola de vidro) ---
+    function glassOuterRadiusAt(x) {
+      if (x <= -3.55 || x >= 4.35) return 0.38;
+      for (let i = 0; i < glassProfile.length - 1; i++) {
+        const [r0, x0] = glassProfile[i];
+        const [r1, x1] = glassProfile[i + 1];
+        if (x >= x0 && x <= x1) {
+          const t = (x - x0) / Math.max(0.0001, x1 - x0);
+          return r0 + (r1 - r0) * t;
+        }
+      }
+      return 1.42;
+    }
+    const N_OIL_PARTICLES = 180;
+    const oilParticles = Array.from({ length: N_OIL_PARTICLES }, (_, idx) => ({
+      band: idx % 2 === 0 ? 1 : -1,   // +1 = faixa periférica superior (junto ao Fole), -1 = faixa periférica inferior
+      x: rand(-3.72, 4.36),
+      rFrac: rand(0.14, 0.90),
+      arcFrac: rand(0.08, 0.92),      // restrito estritamente ao arco periférico de corte (OIL_ARC)
+      wobblePh: rand(0, Math.PI * 2),
+      baseSpeed: rand(0.35, 0.72),
+    }));
+    const oilConvGeo = new THREE.BufferGeometry();
+    oilConvGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N_OIL_PARTICLES * 3), 3).setUsage(THREE.DynamicDrawUsage));
+    oilConvGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(N_OIL_PARTICLES * 3), 3).setUsage(THREE.DynamicDrawUsage));
+    const oilConvMat = new THREE.PointsMaterial({
+      size: 0.017, map: glowTex, vertexColors: true, transparent: true, opacity: 0.58,
+      blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true
+    });
+    const oilConvPoints = new THREE.Points(oilConvGeo, oilConvMat);
+    oilConvPoints.frustumCulled = false;
+    oilConvPoints.renderOrder = 8;
+    tube.add(oilConvPoints);
+
+    function updateOilConvection(dt, time) {
+      const pos = oilConvGeo.attributes.position.array;
+      const col = oilConvGeo.attributes.color.array;
+      const oilHeatNorm = clamp((state.oilTemp - 28) / 52, 0, 1);
+      const thermalDrive = clamp(oilHeatNorm + state.impactGlow * 0.55, 0, 1);
+      // Velocidade das correntes de convecção nas faixas periféricas superior e inferior
+      const speedMult = 1.0 + 4.8 * thermalDrive;
+
+      for (let i = 0; i < N_OIL_PARTICLES; i++) {
+        const p = oilParticles[i];
+        // Na faixa superior (band = +1) o óleo quente flui do lado do ânodo (+x) para o Fole de Expansão (-x);
+        // na faixa inferior (band = -1) retorna pela base periférica (-x → +x), sem jamais cruzar a janela central!
+        const dirX = p.band === 1 ? -1 : 1;
+        p.x += dirX * p.baseSpeed * speedMult * dt;
+        if (p.x < -3.72) {
+          p.x = -3.72 + rand(0, 0.15);
+          p.band = -1; // desce pela cavidade periférica esquerda para retornar pela faixa inferior
+        } else if (p.x > 4.36) {
+          p.x = 4.36 - rand(0, 0.15);
+          p.band = 1;  // sobe pela cavidade periférica direita para circular pela faixa superior
+        }
+
+        // Restrito exclusivamente às bordas superior e inferior (fora do contorno da ampola de vidro)
+        const rInner = Math.max(0.45, glassOuterRadiusAt(p.x) + 0.07);
+        const rOuter = p.x < -3.72 || p.x > 4.38 ? 1.64 : 1.74;
+        const rWobble = clamp(p.rFrac + 0.06 * Math.sin(time * 2.4 + p.wobblePh), 0.12, 0.94);
+        const r = rInner + rWobble * Math.max(0.08, rOuter - rInner);
+
+        // Ângulo phi estritamente confinado à faixa periférica superior ou inferior (OIL_ARC)
+        const arc = clamp(p.arcFrac + 0.08 * Math.cos(time * 1.9 + p.wobblePh), 0.06, 0.94) * OIL_ARC;
+        const phi = p.band === 1
+          ? (CUT_START + CUT_LEN - OIL_ARC + arc)
+          : (CUT_START + arc);
+
+        const o = i * 3;
+        pos[o] = p.x;
+        pos[o + 1] = -r * Math.sin(phi);
+        pos[o + 2] = r * Math.cos(phi);
+
+        // Cor discreta abaixo do limiar de bloom (sem ofuscar a ampola)
+        const bright = 0.28 + 0.30 * thermalDrive;
+        col[o] = 0.95 * bright;
+        col[o + 1] = (0.68 - 0.26 * thermalDrive) * bright;
+        col[o + 2] = (0.18 - 0.10 * thermalDrive) * bright;
+      }
+      oilConvGeo.attributes.position.needsUpdate = true;
+      oilConvGeo.attributes.color.needsUpdate = true;
+    }
+      return { emitElectron, updateElectrons, updatePhotons, updateSecondaries, updateCloud, updateFlashes, updateOilConvection };
+    }
+
+    function openEduModal(key) {
+      const item = EDU_TOPICS[key];
+      if (!item) return;
+      $('eduModalTitle').textContent = item.title;
+      $('eduModalBody').innerHTML = item.body;
+      $('eduModalBackdrop').classList.add('open');
+    }
+    function closeEduModal() {
+      $('eduModalBackdrop').classList.remove('open');
+    }
+    document.querySelectorAll('.edu-btn').forEach((btn) => {
+      btn.addEventListener('click', () => openEduModal(btn.dataset.topic));
+    });
+    $('eduModalClose').addEventListener('click', closeEduModal);
+    $('eduModalBackdrop').addEventListener('click', (e) => {
+      if (e.target === $('eduModalBackdrop')) closeEduModal();
+    });
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeEduModal();
+    });
+
+    /* ============================ UI / CONTROLE ============================ */
+    const logEl = $('log');
+    function log(msg, cls = '') {
+      const li = document.createElement('li');
+      if (cls) li.className = cls;
+      const t = new Date().toLocaleTimeString('pt-BR');
+      li.innerHTML = `<time>${t}</time>${msg}`;
+      logEl.prepend(li);
+      while (logEl.children.length > 40) logEl.lastChild.remove();
+    }
+
+    /**
+     * Quando 'Travar RC no Centro Anatômico' (state.lockRC) está ativo, calcula automaticamente
+     * a translação longitudinal da coluna porta-tubo (tubePos = buckyPos - DFoFi * tan(θ)) para que o
+     * Raio Central continue atravessando exatamente o centro da Região Anatômica Alvo e da Bandeja Bucky.
+     */
+    function syncAutoCenterRC() {
+      if (!state.lockRC) return;
+      const refAngle = state.receptor === 'wall' ? 90 : 0;
+      const deltaRad = degToRad(clamp(state.tubeAngle - refAngle, -75, 75));
+      const idealPos = clamp(Math.round(state.buckyPos - state.sid * Math.tan(deltaRad)), -95, 95);
+      state.tubePos = idealPos;
+      $('tubePos').value = idealPos;
+    }
+
+    function updateLockRCUI() {
+      $('btnLockRC').classList.toggle('active', state.lockRC);
+      $('lockRCState').textContent = state.lockRC ? 'ATIVO' : 'OFF';
+    }
+
+    function updateTechnique() {
+      syncAutoCenterRC();
+      const ma = mA();
+      const regDef = REGION_DEFS[state.region] || REGION_DEFS.thorax_pa;
+      const isSupineTech = (state.receptor === 'table' || (state.region !== 'thorax_lat' && state.clinicalScenario === 'err_supine'));
+      const regShort = isSupineTech ? 'TÓRAX AP (DECÚBITO)' : (regDef?.short || regDef?.name || regDef?.label || 'Tórax PA');
+      const expSec = state.mas / ma;
+      const expMs = expSec * 1000;
+      const tSecFmt = expSec < 0.1 ? expSec.toFixed(3).replace('.', ',') : expSec.toFixed(2).replace('.', ',');
+      const tMsFmt = expMs < 10 ? expMs.toFixed(1).replace('.', ',') : Math.round(expMs).toString();
+      const masFmt = Number.isInteger(state.mas) ? state.mas.toFixed(1).replace('.', ',') : state.mas.toString().replace('.', ',');
+
+      $('kvpOut').textContent = state.kvp;
+      $('maOut').textContent = ma + ' mA';
+      const maIdx = MA_STATIONS.indexOf(ma);
+      if (maIdx >= 0) $('maSlider').value = maIdx;
+      document.querySelectorAll('#maPills .ma-pill').forEach((b) => b.classList.toggle('active', +b.dataset.ma === ma));
+
+      $('masOut').textContent = state.mas + ' mAs';
+      $('masFormulaLive').innerHTML = `${ma} mA × ${tSecFmt} s (<b>${tMsFmt} ms</b>) = <b>${masFmt} mAs</b>`;
+      $('rMA').textContent = ma + ' mA';
+      $('rTime').textContent = tMsFmt + ' ms';
+      $('rHU').textContent = fmt(1.4 * state.kvp * state.mas) + ' HU';
+      $('focusOut').textContent = state.focus === 'fine' ? '0,6 mm (≤200 mA)' : '1,2 mm (300–600 mA)';
+      document.querySelectorAll('#focusSeg button').forEach((b) => b.classList.toggle('active', b.dataset.focus === state.focus));
+
+      // Resumo da técnica padrão da incidência no botão de preset
+      const pTimeMs = Math.round((regDef.mas / regDef.ma) * 1000);
+      $('presetTechSummary').textContent = `${regDef.kvp}kV · ${regDef.ma}mA · ${regDef.mas}mAs (${pTimeMs}ms)`;
+      const isPresetMatch = (
+        state.kvp === regDef.kvp &&
+        state.ma === regDef.ma &&
+        state.mas === regDef.mas &&
+        state.focus === regDef.focus &&
+        state.sid === regDef.sid &&
+        state.receptor === regDef.receptor
+      );
+      $('btnPresetTech').classList.toggle('active', isPresetMatch);
+
+      const fmtAng = Number.isInteger(state.tubeAngle) ? state.tubeAngle : state.tubeAngle.toFixed(1).replace('.', ',');
+      $('angleOut').textContent = (state.tubeAngle > 0 ? '+' : '') + fmtAng + '°';
+      $('tubePosOut').textContent = (state.tubePos > 0 ? '+' : '') + state.tubePos + ' cm';
+      $('sidOut').textContent = state.sid + ' cm';
+      $('colXOut').textContent = state.colX + ' cm';
+      $('colZOut').textContent = state.colZ + ' cm';
+      $('autoColOut').textContent = `${state.colX}×${state.colZ} cm`;
+      $('recOut').textContent = state.receptor === 'wall' ? 'Mural 90°' : 'Mesa 0°';
+      $('regOut').textContent = regShort;
+
+      updateLockRCUI();
+      phys.updateSpectrum();
+      phys.drawSpectrum();
+      phys.updatePhysicsReport();
+      phys.updatePreviewRadiograph();
+    }
+
+    function setMaStation(newMa) {
+      if (state.phase === 'exposing') return;
+      state.ma = newMa;
+      if (newMa >= 300 && state.focus === 'fine') {
+        state.focus = 'coarse';
+        log(`Proteção térmica de filamento: estação ${newMa} mA (≥ 300 mA) comutou automaticamente para Foco Grosso (1,2 mm)`, 'warn');
+      }
+      updateTechnique();
+    }
+
+    function setFocusMode(newFocus) {
+      if (state.phase === 'exposing') return;
+      state.focus = newFocus;
+      if (newFocus === 'fine' && state.ma > 200) {
+        state.ma = 200;
+        log('Foco FINO (0,6 mm) selecionado: corrente limitada automaticamente a ≤ 200 mA para proteger o microfilamento', 'warn');
+      } else if (newFocus === 'coarse' && state.ma < 300) {
+        state.ma = 300;
+        log('Foco GROSSO (1,2 mm) selecionado: estação ajustada para 300 mA (faixa de alta corrente 300–600 mA)', 'ok');
+      } else {
+        log(newFocus === 'fine' ? 'Foco FINO (0,6 mm · ≤ 200 mA): maior resolução espacial (menor penumbra geométrica)' : 'Foco GROSSO (1,2 mm · 300–600 mA): permite tempos ultracurtos (ms), com maior penumbra geométrica');
+      }
+      updateTechnique();
+    }
+
+    $('kvp').addEventListener('input', (e) => { state.kvp = +e.target.value; updateTechnique(); });
+    $('maSlider').addEventListener('input', (e) => {
+      const st = MA_STATIONS[+e.target.value] || 150;
+      setMaStation(st);
+    });
+    document.querySelectorAll('#maPills .ma-pill').forEach((b) => {
+      b.addEventListener('click', () => setMaStation(+b.dataset.ma));
+    });
+    $('mas').addEventListener('input', (e) => { state.mas = +e.target.value; updateTechnique(); });
+    $('speed').addEventListener('input', (e) => { state.timeScale = +e.target.value; $('speedOut').textContent = state.timeScale.toFixed(2).replace('.', ',') + '×'; });
+
+    // Navegação por Abas nos Painéis (Mesa de Comando e Telemetria)
+    document.querySelectorAll('#consoleTabs .panel-tab').forEach((tab) => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('#consoleTabs .panel-tab').forEach((t) => t.classList.toggle('active', t === tab));
+        document.querySelectorAll('#console .tab-pane').forEach((p) => p.classList.toggle('active', p.id === tab.dataset.tab));
+      });
+    });
+    document.querySelectorAll('#telemetryTabs .panel-tab').forEach((tab) => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('#telemetryTabs .panel-tab').forEach((t) => t.classList.toggle('active', t === tab));
+        document.querySelectorAll('#telemetry .tab-pane').forEach((p) => p.classList.toggle('active', p.id === tab.dataset.tab));
+        if (tab.dataset.tab === 'tabPhys') {
+          requestAnimationFrame(() => phys.drawSpectrum());
+        }
+      });
+    });
+
+    // Seletor de 'Incidência Torácica (Bontrager Cap. 2)' na Mesa de Comando:
+    // Aplica o Preset Clínico Real do Tórax PA ou Tórax Perfil Esquerdo (Bucky Mural 90°, DFoFi 180 cm, kVp, mA, mAs, Tempo ms e Colimação ALARA)
+    // e centraliza a Bandeja Bucky e o Raio Central exatamente sobre T7.
+    function selectRegion(reg) {
+      const def = REGION_DEFS[reg];
+      if (!def) return;
+      const targetSid = def.sid || def.defaultSid || 180;
+      const defLabel = def.label || def.name || def.short || 'Tórax PA';
+      state.region = reg;
+      state.buckyPos = def.cm;
+      syncScenarioButtonsForRegion();
+
+      // Aplica o preset clínico completo da incidência
+      if (def.receptor) {
+        setReceptorUI(def.receptor);
+        updateScenarioBannerUI(state.clinicalScenario === 'err_supine' ? 'standard' : (state.clinicalScenario || 'standard'));
+      }
+      state.tubeAngle = def.tubeAngle !== undefined ? def.tubeAngle : (state.receptor === 'wall' ? 90 : 0);
+      state.sid = targetSid;
+      state.kvp = def.kvp || state.kvp;
+      state.ma = def.ma || state.ma;
+      state.mas = def.mas || state.mas;
+      state.focus = def.focus || (state.ma >= 300 ? 'coarse' : 'fine');
+      if (def.colX && def.colZ) {
+        state.colX = def.colX;
+        state.colZ = def.colZ;
+        $('colX').value = state.colX;
+        $('colZ').value = state.colZ;
+        $('btnAutoCol').classList.add('active');
+      }
+
+      // Sincroniza sliders de hardware no DOM
+      $('tubeAngle').value = state.tubeAngle;
+      $('sid').value = state.sid;
+      $('kvp').value = state.kvp;
+      $('mas').value = state.mas;
+
+      document.querySelectorAll('#regionSeg button').forEach((b) => b.classList.toggle('active', b.dataset.region === reg));
+      // Posiciona as representações atômicas (Ca e Tecido Mole) na altura de T7 para a Câmera 2
+      if (engine3d.atomsGroup) engine3d.atomsGroup.position.set(def.localX, 0, def.zFocus || 0);
+      if (state.lockRC) {
+        syncAutoCenterRC();
+      } else {
+        const refAngle = state.receptor === 'wall' ? 90 : 0;
+        const deltaRad = degToRad(clamp(state.tubeAngle - refAngle, -75, 75));
+        state.tubePos = clamp(Math.round(state.buckyPos - state.sid * Math.tan(deltaRad)), -95, 95);
+        $('tubePos').value = state.tubePos;
+      }
+      updateTechnique();
+      if (state.activeCam === 1 && engine3d.goCam) engine3d.goCam(1);
+      const tMs = Math.round((state.mas / state.ma) * 1000);
+      log(`Preset Clínico [${defLabel.toUpperCase()}]: ${state.receptor === 'wall' ? 'Bucky Mural 90°' : 'Mesa Bucky 0°'} · DFoFi ${state.sid} cm · ${state.kvp} kVp · ${state.ma} mA × ${tMs} ms = ${state.mas} mAs · Foco ${state.focus === 'fine' ? 'Fino 0,6 mm' : 'Grosso 1,2 mm'} · Colim. ${state.colX}×${state.colZ} cm`, 'ok');
+    }
+    document.querySelectorAll('#regionSeg button').forEach((b) => {
+      b.addEventListener('click', () => selectRegion(b.dataset.region));
+    });
+    $('btnPresetTech').addEventListener('click', () => {
+      selectClinicalScenario('standard', true);
+      selectRegion(state.region);
+    });
+
+    // Seletor Interativo: Simulador de Erros Clínicos (Modo Aula / Jornada)
+    function syncScenarioButtonsForRegion() {
+      const btn2 = $('btnScenErr2');
+      const btn3 = $('btnScenErr3');
+      if (state.region === 'thorax_lat') {
+        if (btn2) btn2.innerHTML = '❌ Erro 2: Perfil Direito / Rodado<small>Ortostase Direita + Obliquidade</small>';
+        if (btn3) btn3.innerHTML = '❌ Erro 3: Braços Soltos<small>Úmero Sobreposto no Perfil</small>';
+      } else {
+        if (btn2) btn2.innerHTML = '❌ Erro 2: Tórax AP Deitado<small>Mesa AP 100 cm · Expansão Visceral</small>';
+        if (btn3) btn3.innerHTML = '❌ Erro 3: Braços Soltos + Queixo Baixo<small>Escápulas nos Pulmões + Mento nos Ápices</small>';
+      }
+    }
+
+    function updateScenarioBannerUI(scen) {
+      scen = normalizeScenario(scen);
+      state.clinicalScenario = scen;
+      syncScenarioButtonsForRegion();
+
+      let meta = SCENARIO_INFO[scen];
+      if (state.region === 'thorax_lat' && state.receptor === 'wall') {
+        if (scen === 'standard') {
+          meta = {
+            badge: 'Padrão · Perfil Esquerdo',
+            isErr: false,
+            html: '<b>Exame Padrão — Perfil Esquerdo (Bontrager):</b> Ortostase lateral <b>ESQUERDA</b> obrigatória (lado esquerdo encostado no Bucky Mural para deixar o coração próximo ao receptor e evitar magnificação cardíaca), DFoFi 180 cm, braços elevados acima da cabeça, queixo erguido e apneia na 2ª inspiração profunda.',
+            logMsg: 'Padrão Ouro Perfil Esquerdo ATIVADO: lado esquerdo encostado no Bucky Mural (DOFi cardíaca 6 cm) + braços elevados + 2ª inspiração.',
+            logType: 'ok'
+          };
+        } else if (scen === 'err_supine') {
+          meta = {
+            badge: 'Erro 2 · Perfil Direito',
+            isErr: true,
+            html: '<b>Erro 2 — Ortostase Direita + Rotação:</b> Posicionar o lado <b>DIREITO</b> no Bucky Mural afasta o coração (que é esquerdo) do detector (aumentando a DOFi e causando magnificação cardíaca / falsa cardiomegalia), além da obliquidade duplicar os arcos costais posteriores e cúpulas diafragmáticas!',
+            logMsg: 'ERRO 2 NO PERFIL (Ortostase Direita + Obliquidade 16°): coração esquerdo longe do RI (DOFi 14 cm → magnificação cardíaca) + duplicação de costelas/cúpulas.',
+            logType: 'warn'
+          };
+        } else if (scen === 'err_scap') {
+          meta = {
+            badge: 'Erro 3 · Braços Baixos',
+            isErr: true,
+            html: '<b>Erro 3 no Perfil (Braços Abaixados):</b> Os dois braços abaixados alinham-se no feixe, projetando uma <b>diáfise umeral única espessa</b> e partes moles sobre os ápices e espaço retroesternal — eleve os braços!',
+            logMsg: 'ERRO 3 NO PERFIL (Braços Abaixados): úmero único espesso sobreposto e partes moles nos ápices e espaço retroesternal.',
+            logType: 'warn'
+          };
+        }
+      }
+
+      document.querySelectorAll('#clinicalScenarioSeg button').forEach((b) => {
+        const active = b.dataset.scenario === scen;
+        b.classList.toggle('active-ok', active && !meta.isErr);
+        b.classList.toggle('active-err', active && meta.isErr);
+      });
+      const outEl = $('scenarioOut');
+      if (outEl) {
+        outEl.textContent = meta.badge;
+        outEl.style.color = meta.isErr ? 'var(--red)' : 'var(--green)';
+      }
+      const infoEl = $('clinicalScenarioInfo');
+      if (infoEl) {
+        infoEl.innerHTML = meta.html;
+        infoEl.className = meta.isErr ? 'scen-banner err' : 'scen-banner ok';
+      }
+      return meta;
+    }
+
+    function selectClinicalScenario(scen, quiet = false) {
+      scen = normalizeScenario(scen);
+      const prevScen = state.clinicalScenario;
+
+      if (scen === 'err_supine') {
+        if (state.region === 'thorax_lat') {
+          // Em Tórax Perfil, Erro 2 mantém Bucky Mural (90°, 180 cm) e aplica rotação oblíqua (~18°)
+          setReceptorUI('wall');
+          state.tubeAngle = 90;
+          state.sid = 180;
+          state.tubePos = state.buckyPos;
+          $('tubeAngle').value = 90;
+          $('sid').value = 180;
+          $('tubePos').value = state.buckyPos;
+        } else {
+          // Em Tórax PA, Erro 2 comuta automaticamente para Decúbito Dorsal na Mesa Bucky (0°, 100 cm)
+          setReceptorUI('table');
+          state.tubeAngle = 0;
+          state.sid = 100;
+          state.tubePos = state.buckyPos;
+          $('tubeAngle').value = 0;
+          $('sid').value = 100;
+          $('tubePos').value = state.buckyPos;
+        }
+      } else if (prevScen === 'err_supine' || state.receptor !== 'wall') {
+        // Restaura postura ortostática no Bucky Mural (90°, 180 cm) ao sair do Erro 2 / Mesa
+        setReceptorUI('wall');
+        state.tubeAngle = 90;
+        state.sid = 180;
+        state.tubePos = state.buckyPos;
+        $('tubeAngle').value = 90;
+        $('sid').value = 180;
+        $('tubePos').value = state.buckyPos;
+      }
+
+      const meta = updateScenarioBannerUI(scen);
+      updateTechnique();
+      if (state.activeCam === 1 && engine3d.goCam) engine3d.goCam(1);
+      if (!quiet) log(meta.logMsg, meta.logType);
+    }
+    document.querySelectorAll('#clinicalScenarioSeg button').forEach((b) => {
+      b.addEventListener('click', () => selectClinicalScenario(b.dataset.scenario));
+    });
+
+    // Controles Geométricos e Mecânicos: Seletor de Receptor, Angulação Fina, Colimação X/Z, Posição Longitudinal e Travar RC
+    function setReceptorUI(rec) {
+      state.receptor = rec;
+      document.querySelectorAll('#receptorSeg button').forEach((b) => b.classList.toggle('active', b.dataset.receptor === rec));
+    }
+    document.querySelectorAll('#receptorSeg button').forEach((b) => b.addEventListener('click', () => {
+      const rec = b.dataset.receptor;
+      const def = REGION_DEFS[state.region] || REGION_DEFS.thorax_pa;
+      const defLabel = def?.label || def?.name || def?.short || 'Tórax PA';
+      setReceptorUI(rec);
+      if (rec === 'wall') {
+        if (state.clinicalScenario === 'err_supine') {
+          updateScenarioBannerUI('standard');
+        }
+        state.tubeAngle = 90;
+        state.sid = 180;
+        state.tubePos = state.buckyPos;
+        $('tubeAngle').value = 90;
+        $('sid').value = 180;
+        $('tubePos').value = state.buckyPos;
+        log(`Receptor BUCKY MURAL (Horiz. 90°) selecionado: Paciente Adulto (1,72 m) em pé em T7 encostado no Bucky Mural · ${defLabel} · DFoFi = 180 cm`, 'ok');
+      } else {
+        updateScenarioBannerUI('err_supine');
+        state.tubeAngle = 0;
+        state.sid = 100;
+        state.tubePos = state.buckyPos;
+        $('tubeAngle').value = 0;
+        $('sid').value = 100;
+        $('tubePos').value = state.buckyPos;
+        log(`Receptor MESA BUCKY (Vertical 0°) selecionado: Paciente em decúbito dorsal na mesa (212 cm) · ${defLabel} · DFoFi = 100 cm → elevação diafragmática visceral e cardiomegalia falsa AP`, 'warn');
+      }
+      updateTechnique();
+      if (state.activeCam === 1 && engine3d.goCam) engine3d.goCam(1);
+    }));
+
+    function applyTubeAngle(newAng) {
+      state.tubeAngle = clamp(Math.round(newAng * 2) / 2, -45, 110);
+      $('tubeAngle').value = state.tubeAngle;
+      if (state.tubeAngle >= 60 && state.receptor !== 'wall') {
+        setReceptorUI('wall');
+        if (state.clinicalScenario === 'err_supine') {
+          updateScenarioBannerUI('standard');
+        }
+      } else if (state.tubeAngle < 60 && state.receptor !== 'table') {
+        setReceptorUI('table');
+        updateScenarioBannerUI('err_supine');
+      }
+      updateTechnique();
+    }
+
+    $('tubeAngle').addEventListener('input', (e) => {
+      applyTubeAngle(+e.target.value);
+    });
+    $('btnAngMinus1').addEventListener('click', () => {
+      applyTubeAngle(state.tubeAngle - 1);
+    });
+    $('btnAngZero').addEventListener('click', () => {
+      applyTubeAngle(0);
+    });
+    $('btnAngPlus1').addEventListener('click', () => {
+      applyTubeAngle(state.tubeAngle + 1);
+    });
+
+    $('colX').addEventListener('input', (e) => {
+      state.colX = +e.target.value;
+      $('btnAutoCol').classList.remove('active');
+      updateTechnique();
+    });
+    $('colZ').addEventListener('input', (e) => {
+      state.colZ = +e.target.value;
+      $('btnAutoCol').classList.remove('active');
+      updateTechnique();
+    });
+
+    $('btnAutoCol').addEventListener('click', () => {
+      const def = REGION_DEFS[state.region] || REGION_DEFS.thorax_pa;
+      const regShort = def?.short || def?.name || def?.label || 'Tórax PA';
+      const targetX = def.colX || 35;
+      const targetZ = def.colZ || 43;
+      state.colX = targetX;
+      state.colZ = targetZ;
+      $('colX').value = targetX;
+      $('colZ').value = targetZ;
+      $('btnAutoCol').classList.add('active');
+      updateTechnique();
+      const areaPct = Math.round(((targetX * targetZ) / (43 * 43)) * 100);
+      log(`Auto-Colimação ALARA (${regShort}): abertura ajustada para ${targetX}×${targetZ} cm (${areaPct}% da área máx.) → menor espalhamento Compton e maior contraste`, 'ok');
+    });
+
+    $('tubePos').addEventListener('input', (e) => {
+      state.tubePos = +e.target.value;
+      if (state.lockRC) {
+        state.lockRC = false;
+        log('Posição longitudinal ajustada manualmente: "Travar RC no Centro Anatômico" desativado', 'warn');
+      }
+      updateTechnique();
+    });
+
+    $('btnLockRC').addEventListener('click', () => {
+      state.lockRC = !state.lockRC;
+      const curDef = REGION_DEFS[state.region] || REGION_DEFS.thorax_pa;
+      const curShort = curDef?.short || curDef?.name || curDef?.label || 'Tórax PA';
+      if (state.lockRC) {
+        syncAutoCenterRC();
+        log(`Travar RC no Centro Anatômico ATIVADO: coluna alinhada em ${state.tubePos > 0 ? '+' : ''}${state.tubePos} cm mantendo o RC em T7 (${curShort})`, 'ok');
+      } else {
+        log('Travar RC no Centro Anatômico DESATIVADO: translação manual livre da coluna porta-tubo', 'warn');
+      }
+      updateTechnique();
+    });
+
+    $('sid').addEventListener('input', (e) => {
+      state.sid = +e.target.value;
+      updateTechnique();
+    });
+
+    function setGridState(on) {
+      state.grid = on;
+      if (engine3d.strips) engine3d.strips.visible = on;
+      if (engine3d.wbStrips) engine3d.wbStrips.visible = on;
+      $('gridToggle').checked = on;
+      $('gridOut').textContent = on ? 'Ligada' : 'Desligada';
+      $('btnGridText').textContent = on ? 'Grade Antidifusora: LIGADA' : 'Grade Antidifusora: DESLIGADA';
+      $('btnGrid').style.color = on ? 'var(--cyan)' : 'var(--amber)';
+      $('btnGrid').style.borderColor = on ? 'var(--line-strong)' : 'rgba(255,176,32,0.55)';
+      $('btnGrid').style.background = on ? 'rgba(0,229,255,0.12)' : 'rgba(255,176,32,0.10)';
+      phys.updatePreviewRadiograph();
+      log(on ? 'Grade Antidifusora LIGADA: lâminas de chumbo bloqueiam os fótons vermelhos inclinados (Compton)' : 'Grade Antidifusora DESLIGADA: fótons vermelhos espalhados atingem o detector e criam névoa cinza (fog)', on ? 'ok' : 'warn');
+    }
+
+    $('gridToggle').addEventListener('change', (e) => setGridState(e.target.checked));
+    $('btnGrid').addEventListener('click', () => setGridState(!state.grid));
+    $('labelToggle').addEventListener('change', (e) => {
+      state.labels = e.target.checked;
+      if (engine3d.syncLabelVisibility) engine3d.syncLabelVisibility(state.activeCam === 0);
+    });
+    document.querySelectorAll('#focusSeg button').forEach((b) => b.addEventListener('click', () => {
+      setFocusMode(b.dataset.focus);
+    }));
+    $('infoToggle').addEventListener('click', () => { $('infobox').classList.toggle('collapsed'); $('infoToggle').textContent = $('infobox').classList.contains('collapsed') ? '▴' : '▾'; });
+
+    function setPhase(p) {
+      state.phase = p;
+      const led = $('statusLed'), txt = $('statusText'), sub = $('statusSub');
+      led.className = 'led';
+      $('btnPrep').classList.toggle('on', p === 'prep' || p === 'ready');
+      $('btnExpose').disabled = p !== 'ready';
+      $('btnExpose').classList.toggle('armed', p === 'ready');
+      document.body.classList.toggle('exposing', p === 'exposing');
+      if (p === 'standby') { txt.textContent = 'STANDBY'; sub.textContent = 'Filamento em corrente de repouso'; }
+      if (p === 'prep') { led.classList.add('prep'); txt.textContent = 'PREPARANDO'; sub.textContent = 'Aquecendo filamento · acelerando rotor'; }
+      if (p === 'ready') { led.classList.add('ready'); txt.textContent = 'PRONTO'; sub.textContent = 'Carga espacial formada · ânodo em rotação'; }
+      if (p === 'exposing') { led.classList.add('expose'); txt.textContent = 'EXPONDO'; sub.textContent = 'Alta tensão aplicada · emissão de raios X'; }
+    }
+    function togglePrep() {
+      if (state.phase === 'exposing') return;
+      if (state.phase === 'standby') {
+        setPhase('prep');
+        state.filamentTarget = state.focus === 'fine' ? 0.85 : 1;
+        state.rotorTarget = 1;
+        log('PREP: corrente de filamento ↑ → emissão termiônica; rotor acelerando o ânodo');
+        if (!engine3d.ready) {
+          setTimeout(() => {
+            if (!engine3d.ready && state.phase === 'prep') {
+              setPhase('ready');
+              log('PRONTO (Modo 2D): carga espacial formada — libere o 2º estágio', 'ok');
+            }
+          }, 650);
+        }
+      } else {
+        setPhase('standby');
+        state.filamentTarget = 0.12; state.rotorTarget = 0;
+        log('Prep liberado: filamento retorna à corrente de repouso', 'warn');
+      }
+    }
+    function startExposure() {
+      if (state.phase !== 'ready') { log('Disparo bloqueado: execute o 1º estágio (Prep) e aguarde PRONTO', 'warn'); return; }
+      const hu = 1.4 * state.kvp * state.mas;
+      if (state.heat + hu > HEAT_CAP) {
+        log(`SOBRECARGA TÉRMICA: ânodo não suporta +${fmt(hu)} HU. Aguarde o resfriamento.`, 'err');
+        $('statusLed').className = 'led hot';
+        return;
+      }
+      resetStats(state);
+      state.expElapsed = 0; state.expHU = hu;
+      state.expDuration = 0.9 + 2.4 * (state.mas / 100);
+      state.emitAcc = 0; state.eAcc = 0;
+      setPhase('exposing');
+      const expDef = REGION_DEFS[state.region] || REGION_DEFS.thorax_pa;
+      const expShort = expDef?.short || expDef?.name || expDef?.label || 'Tórax PA';
+      log(`☢ EXPOSIÇÃO (${expShort}): ${state.kvp} kVp · ${state.mas} mAs · DFoFi ${state.sid} cm · Tubo ${state.tubePos > 0 ? '+' : ''}${state.tubePos} cm · RC ${state.tubeAngle > 0 ? '+' : ''}${state.tubeAngle}°`, 'x');
+      if (!engine3d.ready) {
+        const expStart = performance.now();
+        const step2D = (now) => {
+          if (engine3d.ready || state.phase !== 'exposing') return;
+          const p = clamp((now - expStart) / (state.expDuration * 1000), 0, 1);
+          $('expBar').style.width = (p * 100) + '%';
+          if (p >= 1) {
+            $('expBar').style.width = '0%';
+            state.heat = Math.min(HEAT_CAP, state.heat + state.expHU);
+            endExposure();
+          } else {
+            requestAnimationFrame(step2D);
+          }
+        };
+        requestAnimationFrame(step2D);
+      }
+    }
+    function endExposure() {
+      setPhase('standby');
+      state.filamentTarget = 0.12; state.rotorTarget = 0;
+      phys.updatePreviewRadiograph();
+      const s = state.stats;
+      log(`Fim da exposição: ${fmt(state.expHU)} HU no ânodo (~99% da energia vira calor)`, 'ok');
+      log(`Interações: ${fmt(s.filtered)} barrados no Filtro de Al · ${fmt(s.pe)} fotoelétricas (${s.pe ? Math.round(100 * s.peBone / s.pe) : 0}% no osso) · ${fmt(s.compton)} Compton · ${fmt(s.grid)} retidos na grade`);
+    }
+    function toggleCleanView() {
+      state.cleanView = !state.cleanView;
+      document.body.classList.toggle('clean-view', state.cleanView);
+      const btn = $('btnCleanView');
+      btn.classList.toggle('active', state.cleanView);
+      btn.querySelector('b').textContent = state.cleanView ? '👁️ Mostrar Painéis' : '👁️ Visão Limpa';
+    }
+    $('btnCleanView').addEventListener('click', toggleCleanView);
+
+    function setMobileTab(tab) {
+      if (tab !== 'scene' && state.cleanView) toggleCleanView();
+      document.body.classList.remove('mob-tab-console', 'mob-tab-scene', 'mob-tab-telemetry');
+      document.body.classList.add(`mob-tab-${tab}`);
+      document.querySelectorAll('#mobileNav .mnav-btn').forEach((b) => {
+        b.classList.toggle('active', b.dataset.mnav === tab);
+      });
+    }
+    document.querySelectorAll('#mobileNav .mnav-btn').forEach((b) => {
+      b.addEventListener('click', () => setMobileTab(b.dataset.mnav));
+    });
+    $('mobilePip')?.addEventListener('click', () => {
+      setMobileTab('telemetry');
+      document.querySelectorAll('#telemetryTabs .panel-tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === 'tabImg'));
+      document.querySelectorAll('#telemetry .tab-pane').forEach((p) => p.classList.toggle('active', p.id === 'tabImg'));
+    });
+
+    function setLiteMode(on, isAuto = false) {
+      state.liteMode = !!on;
+      state.ecoMode = !!on;
+      const btn = $('btnLiteMode');
+      if (btn) {
+        btn.classList.toggle('active', state.liteMode);
+        btn.querySelector('b').textContent = state.liteMode ? '⚡ Modo Leve: ON' : '⚡ Modo Leve';
+      }
+      if (engine3d.applyLiteMode) engine3d.applyLiteMode();
+      if (!isAuto) {
+        log(state.liteMode
+          ? 'Modo Leve / Eco GPU ATIVADO: UnrealBloomPass desativado e PixelRatio ≤ 1,25 (60 FPS estáveis)'
+          : 'Modo Leve DESATIVADO: pós-processamento HDR Bloom restaurado', 'ok');
+      }
+    }
+    function toggleLiteMode() {
+      setLiteMode(!state.liteMode, false);
+    }
+    $('btnLiteMode')?.addEventListener('click', toggleLiteMode);
+
+    $('btnPrep').addEventListener('click', togglePrep);
+    $('btnExpose').addEventListener('click', startExposure);
+    window.addEventListener('keydown', (e) => {
+      if (e.target.tagName === 'INPUT' && e.target.type !== 'range' && e.target.type !== 'checkbox') return;
+      if (e.key === 'h' || e.key === 'H') { e.preventDefault(); toggleCleanView(); }
+      else if (e.key === 'p' || e.key === 'P') togglePrep();
+      else if (e.code === 'Space' || e.key === 'e' || e.key === 'E') { e.preventDefault(); startExposure(); }
+      else if (e.key >= '1' && e.key <= '3' && engine3d.goCam) engine3d.goCam(+e.key - 1);
+    });
+
+    /* ============================ BOOT SÍNCRONO DA UI & PREVIEW 2D ============================ */
+    if (window.innerWidth <= 900 || navigator.maxTouchPoints > 0) {
+      setLiteMode(true, true);
+    }
+    setMobileTab('console');
+    updateTechnique();
+    $('clock').textContent = new Date().toLocaleTimeString('pt-BR');
+    setInterval(() => {
+      if (!engine3d.ready) $('clock').textContent = new Date().toLocaleTimeString('pt-BR');
+    }, 1000);
+    document.fonts?.ready.then(() => phys.drawSpectrum());
+    log('Interface, Prévia Radiográfica 2D e Espectro prontos.');
+    if (state.ecoMode) {
+      log('Eco GPU Mobile ativado automaticamente (≤ 900px / Touch): sem Bloom e PixelRatio ≤ 1,25 (60 FPS estáveis)', 'ok');
+    }
+
+    /* ============================ CARREGAMENTO ASSÍNCRONO E FALLBACK 3D ============================ */
+    async function loadAll3DModules() {
+      const specs = [
+        'three',
+        'three/addons/controls/OrbitControls.js',
+        'three/addons/renderers/CSS2DRenderer.js',
+        'three/addons/postprocessing/EffectComposer.js',
+        'three/addons/postprocessing/RenderPass.js',
+        'three/addons/postprocessing/UnrealBloomPass.js',
+        'three/addons/postprocessing/OutputPass.js',
+        'three/addons/environments/RoomEnvironment.js',
+      ];
+      try {
+        return await Promise.all(specs.map((s) => import(s)));
+      } catch (_nativeErr) {
+        for (let t = 0; t < 30 && typeof window.importShim !== 'function'; t++) {
+          await new Promise((r) => setTimeout(r, 100));
+        }
+        if (typeof window.importShim === 'function') {
+          return await Promise.all(specs.map((s) => window.importShim(s)));
+        }
+        throw _nativeErr;
+      }
+    }
+
+    async function init3DEngine() {
+      try {
+        const [
+          THREE,
+          { OrbitControls },
+          { CSS2DRenderer, CSS2DObject },
+          { EffectComposer },
+          { RenderPass },
+          { UnrealBloomPass },
+          { OutputPass },
+          { RoomEnvironment },
+        ] = await loadAll3DModules();
+
+        const FS = new THREE.Vector3(0, DET_Y + SID_TABLE_UNITS, 0);
+        const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _v = new THREE.Vector3(), _w = new THREE.Vector3(), _u = new THREE.Vector3();
+        const _prev = new THREE.Vector3(), _fp = new THREE.Vector3(), _cloudOff = new THREE.Vector3(), _beamAxis = new THREE.Vector3(0, -1, 0), UP = new THREE.Vector3(0, 1, 0);
+        const _3d = __build3DStage1(THREE, { OrbitControls, CSS2DRenderer, CSS2DObject, EffectComposer, RenderPass, UnrealBloomPass, OutputPass, RoomEnvironment }, FS);
+        const _simP = __build3DStage2(THREE, _3d, { _v, _w, _u, _prev, _fp, _cloudOff, _beamAxis });
+
+        const {
+          renderer, labelRenderer, scene, camera, controls, composer, M, labels,
+          headAssembly, spin, filaments, housingFrontWall, housingRingFrontMat,
+          bellowsAccordionGrp, bellowsCap, bellowsMat, BELLOWS_BASE_LEN,
+          colShuttersX, colShuttersZ, apUp, apLo, colFieldGroup, colProjGroup, colSkinProjGroup,
+          rcLaserLine, rcSpotGroup, beamCone, beamLine, beamLineMat, focalGlow, focalLight, filamentLight,
+          tableBuckyTrayGroup, wbReceptorGroup, strips, wbStrips, sidTableLine, sidTableTopTick,
+          sidTableBotTick, sidWallLine, sidWallLeftTick, sidTableLabelObj,
+          sidWallLabelObj, rcLabelObj, detTex, patient, bodyPostureGroup, headCervicalGroup,
+          leftArmFullGroup, rightArmFullGroup, leftElbowGroup, rightElbowGroup, leftScapGroup,
+          rightScapGroup, leftScapSurfaceMark, rightScapSurfaceMark, backLandmarksGroup,
+          rightDiaphragm, leftDiaphragm, leftLungMesh, rightLungMesh, heartMesh, t7TargetRing,
+          atomsGroup, atomModels, standColumnGroup, standArmGroup
+        } = _3d;
+        const { emitElectron, updateElectrons, updatePhotons, updateSecondaries, updateCloud, updateFlashes, updateOilConvection } = _simP;
+
+        const _lblWorld = new THREE.Vector3();
+        function syncLabelVisibility(cutawayMode) {
+          const placedScreenBoxes = [];
+          const halfW = innerWidth * 0.5, halfH = innerHeight * 0.5;
+          for (const l of labels) {
+            if (!state.labels) { l.visible = false; continue; }
+            const grp = l.userData.group;
+            let vis = false;
+            if (grp === 'tube') {
+              vis = cutawayMode;
+            } else if (grp === 'patient') {
+              const isClose = state.activeCam === 1 || camera.position.distanceTo(patient.position) < 6.8;
+              vis = !cutawayMode && (isClose || l.userData.reg === state.region);
+            } else if (grp === 'room') {
+              vis = !cutawayMode && state.activeCam !== 1 && (!l.userData.rec || l.userData.rec === state.receptor);
+            } else {
+              vis = true;
+            }
+            if (vis) {
+              l.getWorldPosition(_lblWorld);
+              _lblWorld.project(camera);
+              if (_lblWorld.z > 1) {
+                vis = false;
+              } else {
+                const sx = _lblWorld.x * halfW + halfW;
+                const sy = -_lblWorld.y * halfH + halfH;
+                for (const box of placedScreenBoxes) {
+                  if (Math.abs(sx - box.x) < 230 && Math.abs(sy - box.y) < 34) {
+                    vis = false;
+                    break;
+                  }
+                }
+                if (vis) placedScreenBoxes.push({ x: sx, y: sy });
+              }
+            }
+            l.visible = vis;
+          }
+        }
+
+        /* ============================ CÂMERAS ============================ */
+    const camPresets = [
+      { pos: new THREE.Vector3(-0.20, 5.14, 1.38), target: new THREE.Vector3(-0.20, 5.04, 0), title: 'Câmera 1 · Interior da Ampola (Corte Técnico 85% Transparente)',
+        text: 'A câmera aproxima do <b>Cabeçote Blindado (~45 cm)</b> e torna sua parede frontal <b>85% transparente em corte técnico</b>: no <b>1º Estágio (Prep)</b>, o <b>filamento de tungstênio</b> brilha em laranja e forma a nuvem de <b>carga espacial</b> represada pela <b>capa focalizadora de níquel</b> (elétrons ∝ <b>mAs</b>). No <b>2º Estágio (Disparo)</b>, a d.d.p. (<b>kVp</b>) acelera os elétrons contra a <b>pista de tungstênio</b>: ~99% vira <b>calor</b> (banho de <b>Óleo Mineral</b> + <b>Fole de Expansão</b>) e ~1% gera o feixe cônico de raios X.' },
+      { pos: new THREE.Vector3(6.2, 3.9, 2.95), target: new THREE.Vector3(8.5, 3.8, 0), title: 'Câmera 2 · Tórax no Bucky Mural (PA / Perfil Esquerdo · Bontrager Cap. 2)',
+        text: 'Visualize o posicionamento real: em <b>Tórax PA</b>, a parte anterior do peito encosta no <b>Bucky Mural</b> com escápulas abduzidas; em <b>Tórax Perfil Esquerdo</b>, o lado esquerdo encosta no mural (reduzindo ampliação cardíaca) e os <b>braços sobem acima da cabeça</b>. Acompanhe <b>Transmissão (Azul)</b>, <b>Fotoelétrico (Dourado)</b> e <b>Compton (Vermelho)</b> barrado pela <b>Grade 10:1</b>.' },
+      { pos: new THREE.Vector3(3.8, 3.7, 15.2), target: new THREE.Vector3(2.2, 1.4, 0), title: 'Câmera 3 · Visão Geral da Sala de Radiologia (Tórax PA e Perfil Esquerdo · 180 cm)',
+        text: 'Simulador focado nas incidências de rotina do <b>Tórax (Bontrager Cap. 2)</b>: alterne entre <b>Tórax PA (115 kVp · 4 mAs · 35×43 cm)</b> e <b>Tórax Perfil Esquerdo (120 kVp · 10 mAs · 28×43 cm)</b>, centralizados em <b>T7</b> a <b>180 cm DFoFi</b> no <b>Bucky Mural (90°)</b> e teste cenários de erro clínicos em tempo real.' },
+    ];
+    let camAnim = null;
+    function goCam(i) {
+      state.activeCam = i;
+      const c = camPresets[i];
+      if (i === 0) {
+        // Acompanha dinamicamente a posição atual do cabeçote blindado (FS)
+        camAnim = {
+          pos: new THREE.Vector3(FS.x - 0.18, FS.y + 0.14, 1.38),
+          target: new THREE.Vector3(FS.x - 0.18, FS.y + 0.04, 0)
+        };
+      } else if (i === 1) {
+        // Acompanha dinamicamente o Tórax em T7 no paciente de 1,72 m (Bucky Mural ou Mesa)
+        const def = REGION_DEFS[state.region] || REGION_DEFS.thorax_pa;
+        if (state.receptor === 'wall') {
+          const regWorldX = WALL_DET_X - PATIENT.hy - 0.04;
+          const regWorldY = clamp(PAT_STAND_CY + def.localX, FLOOR_Y + 1.0, 4.9);
+          camAnim = {
+            pos: new THREE.Vector3(regWorldX - 2.35, regWorldY + 0.25, 2.85),
+            target: new THREE.Vector3(regWorldX, regWorldY, def.zFocus || 0)
+          };
+        } else {
+          const regWorldX = def.localX;
+          const regWorldY = PATIENT.cy;
+          camAnim = {
+            pos: new THREE.Vector3(regWorldX + 1.55, regWorldY + 0.56, 2.95),
+            target: new THREE.Vector3(regWorldX, regWorldY, def.zFocus || 0)
+          };
+        }
+      } else {
+        camAnim = { pos: c.pos.clone(), target: c.target.clone() };
+      }
+      document.querySelectorAll('.cam-btn').forEach((b) => b.classList.toggle('active', +b.dataset.cam === i));
+      $('infoTitle').textContent = c.title;
+      $('infoText').innerHTML = c.text;
+    }
+    document.querySelectorAll('.cam-btn').forEach((b) => b.addEventListener('click', () => goCam(+b.dataset.cam)));
+    controls.addEventListener('start', () => { camAnim = null; });
+    function updateCamera(rdt) {
+      if (!camAnim) return;
+      const a = 1 - Math.exp(-rdt * 2.8);
+      camera.position.lerp(camAnim.pos, a);
+      controls.target.lerp(camAnim.target, a);
+      if (camera.position.distanceTo(camAnim.pos) < 0.01 && controls.target.distanceTo(camAnim.target) < 0.01) camAnim = null;
+    }
+
+    /* ============================ LOOP PRINCIPAL ============================ */
+    const clock = new THREE.Clock();
+    const heatColor = new THREE.Color();
+    let hudTimer = 0;
+
+    function updateSim(dt, rdt, time) {
+      // ---- 1. CINEMÁTICA MECÂNICA E GEOMÉTRICA (ANGULAÇÃO FINA, COLIMAÇÃO X/Z, POSIÇÃO LONGITUDINAL, BANDEJA BUCKY E DFoFi / SID) ----
+      const mechLerp = 1 - Math.exp(-rdt * 7.5);
+      state.currentAngle += (state.tubeAngle - state.currentAngle) * mechLerp;
+      state.currentSid += (state.sid - state.currentSid) * mechLerp;
+      state.currentTubePos += (state.tubePos - state.currentTubePos) * mechLerp;
+      state.currentBuckyPos += (state.buckyPos - state.currentBuckyPos) * mechLerp;
+      state.currentColX += (state.colX - state.currentColX) * mechLerp;
+      state.currentColZ += (state.colZ - state.currentColZ) * mechLerp;
+
+      const rad = degToRad(state.currentAngle);
+      headAssembly.rotation.z = rad;
+
+      // Move fisicamente os pares de lâminas de chumbo (jx e jz) dentro do colimador proporcionalmente a colX e colZ
+      const colScaleX = clamp(state.currentColX / 43, 8 / 43, 1.0);
+      const colScaleZ = clamp(state.currentColZ / 43, 8 / 43, 1.0);
+      for (const jx of colShuttersX) {
+        jx.position.x = jx.userData.sign * (apUp * colScaleX + 0.09);
+      }
+      for (const jz of colShuttersZ) {
+        jz.position.z = jz.userData.sign * (apLo * colScaleZ + 0.09);
+      }
+
+      const sidUnits = state.currentSid / SCENE_CM_PER_UNIT;        // 5.0 unid. (100 cm) a 9.0 unid. (180 cm)
+      const posUnits = state.currentTubePos / SCENE_CM_PER_UNIT;    // -4.75 unid. (-95 cm) a +4.75 unid. (+95 cm)
+      const buckyUnits = state.currentBuckyPos / SCENE_CM_PER_UNIT; // posição da Região Anatômica Alvo em unidades
+
+      // Desliza a Bandeja Bucky Móvel (Grade + Detector DR) ao longo da Mesa Bucky de 212 cm (10.6 unid.)
+      tableBuckyTrayGroup.position.x = buckyUnits;
+
+      // Ajusta a altura do carro do Bucky Mural na coluna vertical para alinhar com a região anatômica selecionada do adulto em pé
+      WB_REC_Y = clamp(PAT_STAND_CY + buckyUnits, FLOOR_Y + 1.25, 4.85);
+      wbReceptorGroup.position.y = WB_REC_Y;
+
+      // Posicionamento físico da Coluna Porta-Tubo e do Ponto Focal (FS) conforme o receptor ativo:
+      let targetFsX, targetFsY;
+      if (state.receptor === 'wall') {
+        // No Bucky Mural (Horiz. 90°): distância horizontal controlada pela DFoFi e altura em Y acompanhando posUnits (quando tubePos == buckyPos, FS.y == WB_REC_Y)
+        targetFsX = SID_WALL_UNITS - sidUnits;
+        targetFsY = clamp(PAT_STAND_CY + posUnits, FLOOR_Y + 1.25, 5.20);
+      } else {
+        // Na Mesa Bucky (Vertical 0° e incidências oblíquas): coluna desliza no trilho longitudinal em X (posUnits) e altura em Y (sidUnits)
+        targetFsX = posUnits;
+        targetFsY = DET_Y + sidUnits;
+      }
+      FS.set(targetFsX, targetFsY, 0);
+      headAssembly.position.copy(FS);
+      focalLight.position.copy(FS);
+
+      // Atualiza a Coluna Porta-Tubo (Estativa Teto/Chão) deslizando no trilho superior/inferior
+      standColumnGroup.position.x = FS.x;
+      standArmGroup.position.set(FS.x, FS.y + TRACK_R * TUBE_SCALE, 0);
+
+      // Posicionamento do Paciente Humano Adulto (1,72 m = 8,6 unidades):
+      // - Em 'Mesa Bucky (Vertical 0°)': deitado em decúbito dorsal ao longo do eixo longitudinal X da mesa
+      // - Em 'Bucky Mural (Horiz. 90°)': em pé (ortostático, eixo vertical Y, pés apoiados na plataforma da base) encostado na frente do Bucky Mural
+      const isWall = state.receptor === 'wall';
+      const isLat = state.region === 'thorax_lat';
+      const patTargetX = isWall ? (isLat ? WALL_DET_X - 0.64 : WALL_DET_X - PATIENT.hy - 0.04) : 0;
+      const patTargetY = isWall ? PAT_STAND_CY : PATIENT.cy;
+      const patTargetRotZ = isWall ? (Math.PI / 2) : 0;
+      patient.position.x += (patTargetX - patient.position.x) * mechLerp;
+      patient.position.y += (patTargetY - patient.position.y) * mechLerp;
+      patient.rotation.z += (patTargetRotZ - patient.rotation.z) * mechLerp;
+
+      // Postura Torácica Real no Bucky Mural e Cenários de Erro (Bontrager Cap. 2):
+      // - Tórax PA: peito encostado no Bucky Mural (+X) e costas (T7 / escápulas) voltadas para o tubo (-X)
+      // - Tórax PA Padrão/Expiração: ombros rodados à frente, úmeros abduzidos (~45°) e cotovelos fletidos (~90°) com mãos no quadril
+      // - Erro 3 (Braços Soltos): braços pendentes ao longo do tronco e escápulas sobrepostas medialmente
+      // - Tórax Perfil Esquerdo: lado esquerdo no Bucky Mural e braços elevados acima da cabeça
+      const scen = state.clinicalScenario || 'standard';
+      const isScapErr = (scen === 'err_scap' || scen === 'err_arms');
+      const isExpErr3D = (scen === 'err_exp' || scen === 'err_expiration');
+      const isLatRot3D = (isWall && isLat && (scen === 'err_supine' || scen === 'err_lat_rot'));
+      const isPoorInsp3D = (isExpErr3D || !isWall || (!isLat && scen === 'err_supine'));
+
+      // Em Tórax Perfil Esquerdo (Padrão/Erro 1/Erro 3), gira o tronco em +90° (olhando para +Z, lado esquerdo com coração no Mural);
+      // em Erro 2 (Perfil Direito / Rodado), gira 180° + 16° (olhando para -Z, lado direito no Mural e coração longe do detector!)
+      const latObliqRad = isLatRot3D ? degToRad(16) : 0;
+      const targetBodyRotX = isWall
+        ? (isLat ? (isLatRot3D ? (-Math.PI / 2 + latObliqRad) : (Math.PI / 2)) : Math.PI)
+        : 0;
+      bodyPostureGroup.rotation.x += (targetBodyRotX - bodyPostureGroup.rotation.x) * mechLerp;
+
+      if (headCervicalGroup) {
+        const isChinDown = isWall && !isLat && isScapErr;
+        const tgtHeadRotZ = isChinDown ? 0.45 : 0;
+        const tgtHeadX = isChinDown ? 3.12 : 3.22;
+        const tgtHeadY = isChinDown ? 0.02 : -0.02;
+        headCervicalGroup.rotation.z += (tgtHeadRotZ - headCervicalGroup.rotation.z) * mechLerp;
+        headCervicalGroup.position.x += (tgtHeadX - headCervicalGroup.position.x) * mechLerp;
+        headCervicalGroup.position.y += (tgtHeadY - headCervicalGroup.position.y) * mechLerp;
+      }
+
+      if (leftArmFullGroup && rightArmFullGroup && leftElbowGroup && rightElbowGroup) {
+        let tgtArmY = 0, tgtArmZ = 0, tgtElbY = 0, tgtElbZ = 0;
+        if (isWall && isLat && !isScapErr) {
+          // Perfil Esquerdo Padrão: braços elevados acima da cabeça
+          tgtArmZ = -2.65;
+          tgtArmY = -0.14;
+          tgtElbZ = -0.55;
+          tgtElbY = -0.35;
+        } else if (isWall && !isLat && !isScapErr) {
+          // Tórax PA (Bontrager): ombros projetados para frente (+y), úmeros abduzidos obliquamente e cotovelos fletidos (~90°) c/ dorso das mãos no quadril
+          tgtArmZ = -0.26;
+          tgtArmY = 0.50;
+          tgtElbZ = 0.46;
+          tgtElbY = -1.18;
+        } else if (!isWall) {
+          // Deitado na Mesa Bucky: braços estendidos ao lado do corpo
+          tgtArmZ = 0.0;
+          tgtArmY = 0.05;
+          tgtElbZ = 0.0;
+          tgtElbY = 0.0;
+        } else {
+          // Erro 3 (Braços Soltos / Abaixados em PA ou Perfil): braços pendentes ao longo do tórax lateral
+          tgtArmZ = 0.0;
+          tgtArmY = 0.04;
+          tgtElbZ = 0.0;
+          tgtElbY = 0.0;
+        }
+        leftArmFullGroup.rotation.z += (tgtArmZ - leftArmFullGroup.rotation.z) * mechLerp;
+        rightArmFullGroup.rotation.z += (tgtArmZ - rightArmFullGroup.rotation.z) * mechLerp;
+        leftArmFullGroup.rotation.y += (-tgtArmY - leftArmFullGroup.rotation.y) * mechLerp;
+        rightArmFullGroup.rotation.y += (tgtArmY - rightArmFullGroup.rotation.y) * mechLerp;
+
+        leftElbowGroup.rotation.z += (tgtElbZ - leftElbowGroup.rotation.z) * mechLerp;
+        rightElbowGroup.rotation.z += (tgtElbZ - rightElbowGroup.rotation.z) * mechLerp;
+        leftElbowGroup.rotation.y += (-tgtElbY - leftElbowGroup.rotation.y) * mechLerp;
+        rightElbowGroup.rotation.y += (tgtElbY - rightElbowGroup.rotation.y) * mechLerp;
+      }
+
+      if (leftScapGroup && rightScapGroup) {
+        const scapAbduct = (isWall && !isLat && !isScapErr) ? 0.65 : 0.46;
+        const scapRotY = (isWall && !isLat && !isScapErr) ? 0.24 : 0.0;
+        leftScapGroup.position.z += (-scapAbduct - leftScapGroup.position.z) * mechLerp;
+        rightScapGroup.position.z += (scapAbduct - rightScapGroup.position.z) * mechLerp;
+        leftScapGroup.rotation.y += (-scapRotY - leftScapGroup.rotation.y) * mechLerp;
+        rightScapGroup.rotation.y += (scapRotY - rightScapGroup.rotation.y) * mechLerp;
+        if (leftScapSurfaceMark && rightScapSurfaceMark) {
+          leftScapSurfaceMark.position.z += (-scapAbduct - leftScapSurfaceMark.position.z) * mechLerp;
+          rightScapSurfaceMark.position.z += (scapAbduct - rightScapSurfaceMark.position.z) * mechLerp;
+        }
+      }
+      backLandmarksGroup.visible = !isLat && isWall;
+
+      // Compressão 3D do diafragma e pulmões em Expiração (Erro 1) ou Decúbito Dorsal (Erro 2)
+      const diaRise3D = isPoorInsp3D ? 0.22 : 0.0;
+      const lungScaleX3D = isPoorInsp3D ? 1.02 : 1.28;
+      const lungPosX3D = isPoorInsp3D ? 2.28 : 2.18;
+      const heartScaleZ3D = (!isWall || isLatRot3D) ? 1.12 : (isPoorInsp3D ? 1.04 : 0.95);
+      rightDiaphragm.position.x += ((1.62 + diaRise3D) - rightDiaphragm.position.x) * mechLerp;
+      leftDiaphragm.position.x += ((1.56 + diaRise3D) - leftDiaphragm.position.x) * mechLerp;
+      if (leftLungMesh && rightLungMesh) {
+        leftLungMesh.scale.x += (lungScaleX3D - leftLungMesh.scale.x) * mechLerp;
+        rightLungMesh.scale.x += (lungScaleX3D - rightLungMesh.scale.x) * mechLerp;
+        leftLungMesh.position.x += (lungPosX3D - leftLungMesh.position.x) * mechLerp;
+        rightLungMesh.position.x += (lungPosX3D - rightLungMesh.position.x) * mechLerp;
+      }
+      heartMesh.scale.z += (heartScaleZ3D - heartMesh.scale.z) * mechLerp;
+      t7TargetRing.rotation.x += rdt * 1.1;
+      t7TargetRing.scale.setScalar(1 + 0.07 * Math.sin(time * 3.0));
+
+      patient.updateMatrixWorld();
+      for (const a of atomModels) a.grp.getWorldPosition(a.worldPos);
+
+      // Calcula o alcance do Raio Central (RC) e do Campo de Colimação até o receptor correspondente (Mesa ou Bucky Mural)
+      const dirX = Math.sin(rad), dirY = -Math.cos(rad);
+      let tTable = 99, tWall = 99;
+      if (dirY < -0.08) {
+        const t = (DET_Y - FS.y) / dirY;
+        if (t > 0.5) tTable = t;
+      }
+      if (dirX > 0.08) {
+        const t = (WALL_DET_X - FS.x) / dirX;
+        if (t > 0.5) tWall = t;
+      }
+      const rcDist = clamp(Math.min(tTable, tWall), 1.4, 13.5);
+
+      // Atualiza a linha tracejada laser ciano do Raio Central (RC) e o retículo luminoso no receptor
+      const rcPosAttr = rcLaserLine.geometry.attributes.position;
+      rcPosAttr.setXYZ(0, 0, -0.35, 0);
+      rcPosAttr.setXYZ(1, 0, -rcDist, 0);
+      rcPosAttr.needsUpdate = true;
+      rcLaserLine.computeLineDistances();
+      rcSpotGroup.position.set(0, -rcDist + 0.012, 0);
+
+      // Atualiza a pirâmide translúcida do Campo de Colimação, o cone de exposição (beamCone) e os retângulos iluminados em X (colX/43) e Z (colZ/43)
+      const coneStart = 0.68;
+      const coneH = Math.max(0.5, rcDist - coneStart);
+      const coneSpread = clamp(rcDist / SID_TABLE_UNITS, 0.55, 1.55);
+      const spreadX = coneSpread * colScaleX;
+      const spreadZ = coneSpread * colScaleZ;
+      colFieldGroup.position.set(0, -coneStart - coneH / 2, 0);
+      colFieldGroup.scale.set(spreadX, coneH, spreadZ);
+      beamCone.position.copy(colFieldGroup.position);
+      beamCone.scale.copy(colFieldGroup.scale);
+
+      // Retângulo luminoso projetado sobre o receptor ativo e sobre a superfície da pele do paciente
+      colProjGroup.position.set(0, -rcDist + 0.015, 0);
+      colProjGroup.scale.set(spreadX, 1, spreadZ);
+      const skinDist = clamp(rcDist - 0.85, 1.1, rcDist - 0.15);
+      const skinSpread = clamp(skinDist / SID_TABLE_UNITS, 0.35, 1.45);
+      colSkinProjGroup.position.set(0, -skinDist, 0);
+      colSkinProjGroup.scale.set(skinSpread * colScaleX, 1, skinSpread * colScaleZ);
+
+      // Atualiza as linhas de cota técnica de DFoFi (Mesa e Bucky Mural) e seus rótulos 3D
+      const stPos = sidTableLine.geometry.attributes.position;
+      stPos.setXYZ(0, FS.x - 1.55, FS.y, 0.9);
+      stPos.setXYZ(1, FS.x - 1.55, DET_Y, 0.9);
+      stPos.needsUpdate = true;
+      sidTableTopTick.position.set(FS.x, FS.y, 0);
+      sidTableBotTick.position.set(FS.x, 0, 0);
+
+      const swPos = sidWallLine.geometry.attributes.position;
+      swPos.setXYZ(0, FS.x, WB_REC_Y, -1.25);
+      swPos.setXYZ(1, SID_WALL_UNITS, WB_REC_Y, -1.25);
+      swPos.needsUpdate = true;
+      sidWallLeftTick.position.x = FS.x;
+
+      const curAngFmt = Number.isInteger(state.tubeAngle) ? Math.round(state.currentAngle) : state.currentAngle.toFixed(1).replace('.', ',');
+      const degTxt = (state.tubeAngle > 0 ? '+' : '') + curAngFmt + '°';
+      if (rcLabelObj.element) rcLabelObj.element.innerHTML = `Raio Central (RC) · ${degTxt} · Colim. ${Math.round(state.currentColX)}×${Math.round(state.currentColZ)} cm`;
+      if (sidTableLabelObj.element) {
+        const vertCm = Math.round((FS.y - DET_Y) * SCENE_CM_PER_UNIT);
+        sidTableLabelObj.element.innerHTML = `DFoFi / SID Mesa = ${vertCm} cm`;
+        sidTableLabelObj.position.set(FS.x - 2.25, (FS.y + DET_Y) / 2, 0.9);
+      }
+      if (sidWallLabelObj.element) {
+        const horizCm = Math.round((SID_WALL_UNITS - FS.x) * SCENE_CM_PER_UNIT);
+        sidWallLabelObj.element.innerHTML = `DFoFi Horizontal = ${horizCm} cm (Bucky Mural)`;
+        sidWallLabelObj.position.set((FS.x + SID_WALL_UNITS) * 0.5, WB_REC_Y + 0.55, -1.25);
+      }
+
+      // Modo automático de transparência da carcaça do Cabeçote Blindado (Cúpula):
+      // - Longe (Visão Geral da Sala / Câmera 2): cabeçote sólido/semi-translúcido técnico (opacidade ~85–88%)
+      // - Perto (Câmera 1: Interior da Ampola ou zoom próximo < 2,8 unid.): parede frontal totalmente desobstruída para o corte técnico
+      const distToTube = camera.position.distanceTo(FS);
+      const cutawayMode = state.activeCam === 0 || distToTube < 2.8;
+      const targetFrontOpacity = cutawayMode ? 0.0 : 0.84;
+      const targetBackOpacity = cutawayMode ? 0.55 : 0.88;
+      const lerpAlpha = 1 - Math.exp(-rdt * 6.0);
+      M.housingFront.opacity += (targetFrontOpacity - M.housingFront.opacity) * lerpAlpha;
+      housingFrontWall.visible = M.housingFront.opacity > 0.02;
+      M.housing.opacity += (targetBackOpacity - M.housing.opacity) * lerpAlpha;
+      housingRingFrontMat.opacity = M.housingFront.opacity;
+      syncLabelVisibility(cutawayMode);
+
+      // filamento e rotor (tempo real)
+      state.filament += (state.filamentTarget - state.filament) * (1 - Math.exp(-rdt * 2.6));
+      state.rotor += (state.rotorTarget - state.rotor) * (1 - Math.exp(-rdt * (state.rotorTarget > state.rotor ? 2.0 : 0.5)));
+      if (state.phase === 'prep' && state.filament > state.filamentTarget * 0.96 && state.rotor > 0.96) {
+        setPhase('ready'); state.readyTime = 0;
+        log('PRONTO: nuvem eletrônica formada · ânodo a 3.400 rpm — libere o 2º estágio', 'ok');
+      }
+      if (state.phase === 'ready') {
+        state.readyTime += rdt;
+        if (state.readyTime > 30) { togglePrep(); log('Prep expirou (30 s) para proteger o filamento', 'warn'); }
+      }
+      // exposição (tempo de simulação)
+      if (state.phase === 'exposing') {
+        state.expElapsed += dt;
+        const p = clamp(state.expElapsed / state.expDuration, 0, 1);
+        const ma = mA() / 500;
+        const masFrac = (state.mas - 1) / 99;
+        // Dispara elétrons da nuvem de carga espacial rumo ao ânodo; os fótons são gerados no impacto
+        state.eAcc += (160 + 380 * (0.4 + 0.6 * masFrac) * ma) * dt;
+        while (state.eAcc >= 1) { emitElectron(); state.eAcc--; }
+        state.heat = Math.min(HEAT_CAP, state.heat + state.expHU * dt / state.expDuration);
+        $('expBar').style.width = (p * 100) + '%';
+        if (state.expElapsed >= state.expDuration) endExposure();
+      } else {
+        $('expBar').style.width = '0%';
+      }
+      // Dinâmica térmica do Banho de Óleo Mineral Dielétrico (28 °C até o limite de segurança de 80 °C)
+      // e resfriamento convectivo acelerado da barra de HU quando as correntes de convecção do óleo se intensificam
+      const hTPre = state.heat / HEAT_CAP;
+      const targetOilTemp = clamp(28.0 + 52.0 * clamp(Math.pow(hTPre, 0.72) * 1.05 + state.impactGlow * 0.14, 0, 1), 28.0, 80.0);
+      const oilTempRate = targetOilTemp > state.oilTemp ? 2.4 : 0.85;
+      state.oilTemp = clamp(state.oilTemp + (targetOilTemp - state.oilTemp) * (1 - Math.exp(-rdt * oilTempRate)), 28.0, 80.0);
+      const oilHeatNorm = clamp((state.oilTemp - 28.0) / 52.0, 0, 1);
+
+      // Correntes de convecção mais rápidas aceleram visualmente a queda da barra de HU pelo resfriamento no banho de óleo
+      const convCoolingBoost = 1.0 + 2.4 * oilHeatNorm + 0.8 * state.impactGlow;
+      state.heat = Math.max(0, state.heat - (520 + state.heat * 0.022 * convCoolingBoost) * rdt);
+      state.impactGlow = Math.max(0, state.impactGlow - rdt * 1.6);
+
+      // ---- visual do tubo, banho de óleo e fole de expansão ----
+      spin.rotation.x -= state.rotor * 12 * dt;
+      for (const key of ['fine', 'coarse']) {
+        const f = filaments[key], active = key === state.focus;
+        const h = active ? state.filament : 0.05;
+        // Filamento com brilho laranja/avermelhado localizado e nítido (emissiveIntensity <= 1.2)
+        f.mat.emissiveIntensity = Math.min(1.2, Math.pow(clamp(h, 0, 1), 1.6) * 1.2);
+        f.mat.emissive.setHSL(0.038 + 0.024 * h, 1, 0.44);
+      }
+      filaments[state.focus].coil.getWorldPosition(_a);
+      filamentLight.position.copy(_a).add(new THREE.Vector3(0.04, 0, 0.05));
+      filamentLight.intensity = state.filament * state.filament * 0.55;
+
+      // Brilho térmico laranja/avermelhado localizado na pista de tungstênio e na base/rotor de cobre (emissiveIntensity <= 1.2)
+      const hT = state.heat / HEAT_CAP;
+      const imp = state.impactGlow;
+      const thermalLevel = clamp(hT + imp * 0.85, 0, 1);
+      heatColor.setHSL(0.012 + 0.026 * hT, 1, 0.42);
+      M.moly.emissive.copy(heatColor);
+      M.moly.emissiveIntensity = clamp(hT * 0.45 + imp * 0.45, 0, 0.9);
+      M.tungsten.emissive.setHSL(0.018 + 0.028 * imp, 1, 0.45);
+      M.tungsten.emissiveIntensity = clamp(hT * 0.55 + imp * 0.65, 0, 1.2);
+      M.copper.emissive.setHSL(0.01 + 0.022 * thermalLevel, 1, 0.4);
+      M.copper.emissiveIntensity = clamp(hT * 0.5 + imp * 0.55, 0, 1.05);
+      M.copperRotor.emissive.setHSL(0.01 + 0.02 * thermalLevel, 1, 0.38);
+      M.copperRotor.emissiveIntensity = clamp(hT * 0.38 + imp * 0.42, 0, 0.8);
+
+      // Óleo Mineral Isolante discreto (#7a5c18), opacity 0.14 (estado frio) até 0.24 (quente), emissiveIntensity: 0 (sem brilho próprio/bloom)
+      const oilShift = clamp(oilHeatNorm + imp * 0.35, 0, 1);
+      M.oil.color.setRGB(
+        (0x7a / 255) + 0.14 * oilShift,
+        (0x5c / 255) - 0.10 * oilShift,
+        (0x18 / 255) - 0.03 * oilShift
+      );
+      M.oil.emissiveIntensity = 0;
+      M.oil.opacity = 0.14 + 0.10 * oilShift;
+      M.oilSection.color.copy(M.oil.color);
+      M.oilSection.emissiveIntensity = 0;
+      M.oilSection.opacity = 0.14 + 0.10 * oilShift;
+
+      // Fole de Expansão do Óleo: comprime/dilata fisicamente conforme a temperatura do óleo sobe (28 °C → 80 °C)
+      const bellowsComp = 1.0 - 0.44 * oilHeatNorm; // comprime a sanfona absorvendo a expansão volumétrica do óleo quente
+      bellowsAccordionGrp.scale.set(bellowsComp, 1.0 + 0.10 * oilHeatNorm, 1.0 + 0.10 * oilHeatNorm);
+      bellowsCap.position.x = -0.52 + BELLOWS_BASE_LEN * bellowsComp;
+      bellowsMat.emissiveIntensity = 0.15 + 0.45 * oilHeatNorm;
+
+      const ex = state.phase === 'exposing';
+      const flick = ex ? 0.88 + 0.12 * Math.sin(time * 60) : 0;
+      const fsScale = (state.focus === 'fine' ? 0.22 : 0.36) * TUBE_SCALE * 1.4;
+      focalGlow.material.opacity += ((ex ? 0.55 : 0) - focalGlow.material.opacity) * (1 - Math.exp(-rdt * 12));
+      focalGlow.scale.setScalar(fsScale * (0.92 + 0.16 * flick));
+      focalLight.intensity = focalGlow.material.opacity * 0.85;
+      beamCone.material.opacity += ((ex ? 0.04 + 0.03 * (state.kvp / 125) : 0) - beamCone.material.opacity) * (1 - Math.exp(-rdt * 8));
+      // linha do feixe de elétrons escalada dentro da ampola (rotaciona junto com headAssembly)
+      _b.set(-0.02 * TUBE_SCALE, 0, 0).applyQuaternion(headAssembly.quaternion).add(FS);
+      beamLine.position.lerpVectors(_a, _b, 0.5);
+      beamLine.scale.set(1, _a.distanceTo(_b), 1);
+      beamLine.quaternion.setFromUnitVectors(UP, _v.subVectors(_b, _a).normalize());
+      beamLineMat.opacity += ((ex ? 0.24 * flick : 0) - beamLineMat.opacity) * (1 - Math.exp(-rdt * 12));
+
+      updateElectrons(dt);
+      updatePhotons(dt);
+      updateSecondaries(dt);
+      updateCloud(time);
+      updateFlashes(dt);
+      updateOilConvection(dt, time);
+      // anima órbitas e pulsos de ionização nas representações atômicas do paciente
+      for (const a of atomModels) {
+        for (const r of a.rings) r.grp.rotation.z += r.speed * dt;
+        if (a.pulse > 0) {
+          a.pulse = Math.max(0, a.pulse - rdt * 2.5);
+          a.nucMat.emissiveIntensity = Math.min(1.2, a.baseE + a.pulse * 0.65);
+          a.grp.scale.setScalar(1 + a.pulse * 0.28);
+        }
+      }
+
+      // ---- HUD (10 Hz) ----
+      hudTimer += rdt;
+      if (hudTimer > 0.1) {
+        hudTimer = 0;
+        $('prepBar').style.width = (state.phase === 'standby' ? 0 : clamp(Math.min(state.filament / state.filamentTarget, state.rotor), 0, 1) * 100) + '%';
+        $('heatBar').style.width = (hT * 100).toFixed(1) + '%';
+        $('heatOut').textContent = `${(hT * 100).toFixed(1).replace('.', ',')} % · ${fmt(state.heat)} HU`;
+        $('rpm').textContent = fmt(state.rotor * 3400);
+        $('filT').textContent = fmt(1300 + 1300 * state.filament);
+        const oilTempEl = $('oilTempOut');
+        const oilDeg = Math.round(state.oilTemp);
+        oilTempEl.textContent = `${oilDeg} °C / 80 °C`;
+        oilTempEl.style.color = oilDeg >= 68 ? 'var(--red)' : (oilDeg >= 45 ? '#ff7b00' : 'var(--amber)');
+        const bellowsPct = Math.round(oilHeatNorm * 100);
+        const bellowsEl = $('bellowsOut');
+        bellowsEl.textContent = bellowsPct > 4 ? `Comprimido (${bellowsPct}%)` : `Normal (${bellowsPct}%)`;
+        bellowsEl.style.color = bellowsPct >= 65 ? 'var(--red)' : (bellowsPct >= 25 ? 'var(--amber)' : 'var(--cyan)');
+        const s = state.stats;
+        const em = s.emitted;
+        const fl = s.filtered;
+        const pe = s.pe;
+        const gr = s.grid;
+        const dtCnt = s.detected;
+        const pct = (v) => (em > 0 ? (v / em) * 100 : 0);
+        const pFL = pct(fl), pPE_mc = pct(pe), pGR = pct(gr), pDT = pct(dtCnt), pESC = Math.max(0, 100 - (pFL + pPE_mc + pGR + pDT));
+        const fmtPct = (v) => v.toFixed(1).replace('.', ',') + '%';
+        $('sEmit').textContent = em > 0 ? `100% (${fmt(em)})` : '0% (0)';
+        $('sFL').textContent = fmtPct(pFL);
+        $('sPE').textContent = fmtPct(pPE_mc);
+        $('sGR').textContent = fmtPct(pGR);
+        $('sCO').textContent = fmtPct(em > 0 ? pESC : 0);
+        $('sDT').textContent = fmtPct(pDT);
+        $('barStackFL').style.width = pFL + '%';
+        $('barStackPE').style.width = pPE_mc + '%';
+        $('barStackGR').style.width = pGR + '%';
+        $('barStackCO').style.width = (em > 0 ? pESC : 0) + '%';
+        $('barStackDT').style.width = pDT + '%';
+        const tot = s.pe + s.compton;
+        const pPE = tot ? s.pe / tot * 100 : 0, pCO = tot ? 100 - pPE : 0;
+        $('ratioPE').style.width = pPE + '%'; $('ratioCO').style.width = pCO + '%';
+        $('pctPE').textContent = pPE.toFixed(0) + '%'; $('pctCO').textContent = pCO.toFixed(0) + '%';
+        $('peBone').textContent = s.pe ? `PE no osso: ${Math.round(100 * s.peBone / s.pe)}%` : 'PE no osso: --';
+        $('clock').textContent = new Date().toLocaleTimeString('pt-BR');
+      }
+    }
+
+    function animate() {
+      try {
+        const rdt = Math.min(clock.getDelta(), 0.05);
+        const time = clock.elapsedTime;
+        updateSim(rdt * state.timeScale, rdt, time);
+        updateCamera(rdt);
+        controls.update();
+        if (state.liteMode) {
+          renderer.render(scene, camera);
+        } else {
+          composer.render();
+        }
+        labelRenderer.render(scene, camera);
+        requestAnimationFrame(animate);
+      } catch (frameErr) {
+        console.error('Erro pontual no loop 3D:', frameErr);
+      }
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = innerWidth / innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setPixelRatio(state.liteMode ? Math.min(window.devicePixelRatio, 1.25) : Math.min(window.devicePixelRatio, 2));
+      renderer.setSize(innerWidth, innerHeight);
+      if (!state.liteMode) composer.setSize(innerWidth, innerHeight);
+      labelRenderer.setSize(innerWidth, innerHeight);
+    });
+
+        // Registra ponte 3D e sincroniza estado inicial da UI com a cena WebGL
+        const curDef = REGION_DEFS[state.region] || REGION_DEFS.thorax_pa;
+        atomsGroup.position.set(curDef.localX, 0, curDef.zFocus || 0);
+        strips.visible = state.grid;
+        wbStrips.visible = state.grid;
+        detTex.needsUpdate = true;
+
+        engine3d.bodyPostureGroup = bodyPostureGroup;
+        engine3d._patLocal = new THREE.Vector3();
+        engine3d.detTex = detTex;
+        engine3d.strips = strips;
+        engine3d.wbStrips = wbStrips;
+        engine3d.atomsGroup = atomsGroup;
+        engine3d.goCam = goCam;
+        engine3d.syncLabelVisibility = syncLabelVisibility;
+        engine3d.applyLiteMode = () => {
+          renderer.setPixelRatio(state.liteMode ? Math.min(window.devicePixelRatio, 1.25) : Math.min(window.devicePixelRatio, 2));
+          renderer.setSize(innerWidth, innerHeight);
+          if (!state.liteMode) composer.setSize(innerWidth, innerHeight);
+        };
+        engine3d.ready = true;
+
+        goCam(2);
+        camera.position.set(16, 10, 22);       // começa afastada e faz o "fly-in"
+        log('Cena 3D WebGL carregada · Ânodo W · Detector DR 260×260 (Tórax PA e Perfil Esquerdo · Bontrager Cap. 2)');
+        log('Fluxo: ajuste kVp/mAs/foco → 1º estágio (Prep) → aguarde PRONTO → 2º estágio (Disparo)');
+        animate();
+      } catch (err) {
+        console.warn('Fallback 2D ativado (WebGL/CDN Three.js indisponível):', err);
+        const sceneEl = $('scene');
+        if (sceneEl && !sceneEl.querySelector('.scene-fallback')) {
+          const msg = document.createElement('div');
+          msg.className = 'scene-fallback';
+          msg.textContent = 'Modo 2D ativo (cena 3D indisponível neste navegador/CDN). Prévia radiográfica e física funcionando.';
+          sceneEl.appendChild(msg);
+        }
+        log('Modo 2D Ativo: WebGL ou CDN do Three.js indisponível; prévia 2D, gavetas mobile e controles 100% operacionais.', 'warn');
+      }
+    }
+    init3DEngine();
+  </script>
+</body>
+</html>
