@@ -41,8 +41,9 @@
     <h2><span class="tag">CTRL</span> Mesa de Comando Radiológico</h2>
 
     <div class="panel-tabs" id="consoleTabs">
-      <button type="button" class="panel-tab active" data-tab="tabTech">⚡ Técnica &amp; Disparo</button>
-      <button type="button" class="panel-tab" data-tab="tabPos">📐 Posicionamento &amp; Colim.</button>
+      <button type="button" class="panel-tab active" data-tab="tabTech">⚡ Técnica</button>
+      <button type="button" class="panel-tab" data-tab="tabPos">📐 Posic.</button>
+      <button type="button" class="panel-tab" data-tab="tabPath">🫁 Patologia</button>
     </div>
 
     <!-- ABA 1: TÉCNICA & DISPARO (visível por padrão) -->
@@ -64,7 +65,7 @@
           </button>
           <button type="button" data-region="thorax_lat">
             <b>Tórax Perfil (Lateral Esq.)</b>
-            <small>180 cm · 120 kVp · 10 mAs (25 ms)</small>
+            <small>180 cm · 125 kVp · 8 mAs (20 ms)</small>
           </button>
         </div>
         <button type="button" id="btnPresetTech" class="rc-lock-btn active" title="Aplica automaticamente os parâmetros clínicos padrão da Incidência Torácica selecionada">
@@ -76,13 +77,13 @@
       <div class="ctrl">
         <div class="ctrl-head"><label>Cenário Clínico / Erros de Exame (Modo Aula)</label><output id="scenarioOut" style="font-size:10.5px;color:var(--green);">Padrão Ouro</output></div>
         <div class="scenario-grid" id="clinicalScenarioSeg">
-          <button type="button" class="scen-btn active-ok" data-scenario="standard">
+          <button type="button" class="scen-btn active-ok" id="btnScenStd" data-scenario="standard">
             ✅ Exame Padrão
             <small>2ª Inspiração · 180 cm · Ombros Rodados</small>
           </button>
-          <button type="button" class="scen-btn" data-scenario="err_exp">
-            ❌ Erro 1: Sem 2ª Inspiração
-            <small>Expiração · 7–8 Costelas · Base Opaca</small>
+          <button type="button" class="scen-btn" id="btnScenErr1" data-scenario="err_exp">
+            ❌ Erro 1: Sem 2ª Insp. + Rotação
+            <small>7-8 Costelas · Clavículas Desalinhadas</small>
           </button>
           <button type="button" class="scen-btn" id="btnScenErr2" data-scenario="err_supine">
             ❌ Erro 2: Tórax AP Deitado
@@ -94,7 +95,7 @@
           </button>
         </div>
         <div id="clinicalScenarioInfo" class="scen-banner ok">
-          <b>Exame Padrão (Bontrager):</b> 2ª inspiração profunda (10–11 costelas posteriores), paciente ortostático a 180 cm no Bucky Mural, peito encostado no receptor e mãos no quadril com ombros rodados para frente.
+          <b>Exame Padrão (Bontrager):</b> 2ª inspiração profunda (10–11 costelas posteriores), ortostase a 180 cm no Bucky Mural, tórax encostado no receptor, queixo erguido, dorso das mãos na região inferior dos quadris (palmas para fora), cotovelos parcialmente fletidos e ombros abaixados e rodados à frente (escápulas fora dos campos pulmonares e ápices livres).
         </div>
       </div>
 
@@ -122,11 +123,6 @@
       <div class="ctrl">
         <div class="ctrl-head"><label for="mas">Carga (mAs) &amp; Tempo (t = mAs / mA)</label><output id="masOut">4 mAs</output></div>
         <input type="range" id="mas" min="1" max="100" step="1" value="4" />
-        <div class="scale"><span>1 mAs (Dose Baixa)</span><span>quantidade de fótons</span><span>100 mAs (Dose Alta)</span></div>
-        <div class="mas-formula-box" title="Equação viva da carga elétrica: mAs = mA × s">
-          <span class="eq-tag">mAs = mA × s</span>
-          <span id="masFormulaLive">400 mA × 0,010 s (<b>10 ms</b>) = <b>4,0 mAs</b></span>
-        </div>
       </div>
 
       <div class="ctrl">
@@ -141,13 +137,6 @@
             <small>300–600 mA · Alta Carga</small>
           </button>
         </div>
-      </div>
-
-      <div class="readouts">
-        <div><span>Corrente</span><b id="rMA">400 mA</b></div>
-        <div><span>Tempo Exp.</span><b id="rTime">10 ms</b></div>
-        <div><span>Carga térmica</span><b id="rHU">644 HU</b></div>
-        <div><span>Ē do feixe</span><b id="rEmean">-- keV</b></div>
       </div>
 
       <button id="btnPrep" class="big-btn prep">
@@ -248,6 +237,16 @@
         <input type="range" id="speed" min="0.05" max="1" step="0.05" value="1" />
       </div>
     </div>
+    <div id="tabPath" class="tab-pane">
+      <div class="ctrl">
+        <div class="ctrl-head"><label>Condição Clínica Torácica</label><output id="pathologyOut">Pulmão Hígido</output></div>
+        <div class="path-grid" id="pathologySeg">
+          <button type="button" class="path-btn active-ok" data-pathology="normal">✅ Pulmão Normal (Hígido)</button>
+          <button type="button" class="path-btn" data-pathology="pneumonia">☁️ Pneumonia (Lobo Inf. Dir.)</button>
+        </div>
+      </div>
+      <div id="pathologyInfo" class="path-card"></div>
+    </div>
   </aside>
 
   <!-- ================= RIGHT: TELEMETRIA & MÓDULOS EDUCATIVOS (ORGANIZADO EM 2 ABAS) ================= -->
@@ -256,13 +255,13 @@
 
     <div class="panel-tabs" id="telemetryTabs">
       <button type="button" class="panel-tab active" data-tab="tabImg">🩻 Imagem &amp; Qualidade</button>
-      <button type="button" class="panel-tab" data-tab="tabPhys">📊 Física &amp; Espectro</button>
+      <button type="button" class="panel-tab" data-tab="tabPhys">📚 Teoria &amp; Registro</button>
     </div>
 
     <!-- ABA 1 DIREITA: IMAGEM & QUALIDADE (visível por padrão) -->
     <div id="tabImg" class="tab-pane active">
       <!-- MÓDULO 1: PREVIEW RADIOGRÁFICO DIGITAL + AVALIAÇÃO DIAGNÓSTICA CONTEXTUAL -->
-      <section>
+      <section style="margin-bottom:0;">
         <h3>Preview Radiográfico Digital <small id="prevBadge">Avaliação Torácica PA</small></h3>
         <div id="previewWrap">
           <canvas id="previewCanvas" width="260" height="260"></canvas>
@@ -281,67 +280,11 @@
 
         <div id="previewTags"></div>
         <div id="diMsg" class="di-msg">—</div>
-        <div class="kv" style="margin-top:6px;">
-          <div><span>EI (Índice Exp.)</span><b id="rEI">--</b></div>
-          <div><span>DI (Desvio Dose)</span><b id="rDI">--</b></div>
-          <div><span>Contraste ósseo</span><b id="rCon">--</b></div>
-          <div><span>Espalhada/Prim.</span><b id="rSPR">--</b></div>
-        </div>
-      </section>
-
-      <!-- MÓDULO 2 RESUMIDO: FOTOELÉTRICO VS COMPTON & GEOMETRIA -->
-      <section style="margin-bottom:0;">
-        <h3>Balanço Fotoelétrico vs. Compton <small id="physKvpInfo">115 kVp</small></h3>
-        <div class="phys-bars" style="margin-bottom:0;">
-          <div class="pbar-row">
-            <div class="pbar-head"><span style="color:#ffd700">● Efeito Fotoelétrico (∝ Z³/E³)</span><b id="theoPE" style="color:#ffd700">50%</b></div>
-            <div class="pbar-track"><div id="barTheoPE" class="pbar-fill pe"></div></div>
-          </div>
-          <div class="pbar-row">
-            <div class="pbar-head"><span style="color:#ff2a4b">● Efeito Compton (Espalhamento)</span><b id="theoCO" style="color:#ff2a4b">50%</b></div>
-            <div class="pbar-track"><div id="barTheoCO" class="pbar-fill co"></div></div>
-          </div>
-          <div style="font-size:10.5px; color:var(--muted); line-height:1.35;" id="theoDesc">—</div>
-
-          <div style="border-top:1px dashed var(--line); padding-top:7px; margin-top:2px; display:grid; gap:6px;">
-            <div class="pbar-row">
-              <div class="pbar-head"><span style="color:#00e5ff">● Intensidade (Lei 1/d² · DFoFi)</span><b id="invSqOut" style="color:#00e5ff">100,0%</b></div>
-              <div class="pbar-track"><div id="barInvSq" class="pbar-fill" style="background:linear-gradient(90deg,#006b8f,#00e5ff); box-shadow:0 0 8px #00e5ff; width:100%;"></div></div>
-            </div>
-            <div class="pbar-row">
-              <div class="pbar-head"><span style="color:#39ff9f">● Magnificação Geométrica (M)</span><b id="magOut" style="color:#39ff9f">1,16× (+16,3%)</b></div>
-              <div class="pbar-track"><div id="barMag" class="pbar-fill" style="background:linear-gradient(90deg,#128052,#39ff9f); box-shadow:0 0 8px #39ff9f; width:65%;"></div></div>
-            </div>
-            <div style="font-size:10.5px; color:var(--muted); line-height:1.35;" id="geoDesc">—</div>
-          </div>
-        </div>
       </section>
     </div>
 
-    <!-- ABA 2 DIREITA: FÍSICA & ESPECTRO -->
+    <!-- ABA 2 DIREITA: TEORIA & REGISTRO -->
     <div id="tabPhys" class="tab-pane">
-      <section>
-        <h3>Espectro de Kramers <small id="specInfo">W · 2,5 mm Al</small></h3>
-        <canvas id="spectrum" width="560" height="210"></canvas>
-      </section>
-
-      <section>
-        <h3>Destino dos Fótons (Monte Carlo · 100%)</h3>
-        <div class="stats">
-          <div><i style="background:#29b6ff"></i><span>Emitidos (Total Bruto)</span><b id="sEmit">100% (0)</b></div>
-          <div><i style="background:#00e5ff"></i><span>Barrados no Filtro (2,5 mm Al)</span><b id="sFL">0,0%</b></div>
-          <div><i style="background:#ffd700"></i><span>Absorção Fotoelétrica (Paciente)</span><b id="sPE">0,0%</b></div>
-          <div><i style="background:#ff7b00"></i><span>Retidos na Grade Antidifusora</span><b id="sGR">0,0%</b></div>
-          <div><i style="background:#ff2a4b"></i><span>Dispersos Fora / Fuga (Compton)</span><b id="sCO">0,0%</b></div>
-          <div><i style="background:#39ff9f"></i><span>Detectados no Receptor DR</span><b id="sDT">0,0%</b></div>
-        </div>
-        <div class="mc-stack-bar" title="Distribuição percentual fechando 100% dos fótons emitidos pelo tubo">
-          <div id="barStackFL"></div><div id="barStackPE"></div><div id="barStackGR"></div><div id="barStackCO"></div><div id="barStackDT"></div>
-        </div>
-        <div class="ratio"><div id="ratioPE"></div><div id="ratioCO"></div></div>
-        <div class="ratio-lbl"><span>PE tecidual <b id="pctPE">0%</b></span><span id="peBone">Ca (osso): --</span><span>Compton tecidual <b id="pctCO">0%</b></span></div>
-      </section>
-
       <section>
         <h3>Enciclopédia Radiológica <small>clique para abrir</small></h3>
         <div class="edu-grid">
@@ -416,14 +359,18 @@
       DET_Y, SID_TABLE_UNITS, SID_WALL_UNITS, WALL_GRID_X, WALL_DET_X, TUBE_Y,
       PATIENT, BONE, GRID_Y, DET_HALF, TABLE_LEN_UNITS, FLOOR_Y, FOOT_PLAT_Y, PAT_STAND_CY, CEIL_Y,
       UNIT_CM, HEAT_CAP, GRID_ACCEPT, PHOTON_SPEED, CUT_START, CUT_LEN, FILTER_LOCAL_DIST,
-      MA_STATIONS, REGION_DEFS, SCENARIO_INFO, EDU_TOPICS,
-      clamp, rand, fmt, degToRad, heel, normalizeScenario, getMa, createInitialState, resetStats, muAt,
+      MA_STATIONS, REGION_DEFS, SCENARIO_INFO, PATHOLOGY_INFO, EDU_TOPICS,
+      clamp, rand, fmt, degToRad, heel, normalizeScenario, normalizePathology, getMa, createInitialState, resetStats, muAt,
       createPhysicsRuntime,
     } = window.RadLabPhysics;
 
     const $ = (id) => document.getElementById(id);
     const state = createInitialState();
     const mA = () => getMa(state);
+    function focusTargetOffset() {
+      const dy = state.focus === 'fine' ? 0.10 : -0.10;
+      return { dy, dx: -dy * (ANODE_BEVEL / ANODE_R), r: TRACK_R - dy };
+    }
     let WB_REC_Y = PAT_STAND_CY + REGION_DEFS.thorax_pa.localX;
 
     // Ponte segura entre o núcleo síncrono 2D/UI e o motor 3D WebGL assíncrono
@@ -510,6 +457,36 @@
       const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace;
       return t;
     }
+    function makeFocalTrackTexture() {
+      const c = document.createElement('canvas'); c.width = 512; c.height = 128;
+      const g = c.getContext('2d');
+      const grd = g.createLinearGradient(0, 0, 0, 128);
+      grd.addColorStop(0.00, '#78808a');
+      grd.addColorStop(0.08, '#cfd6df');
+      grd.addColorStop(0.30, '#e3e8ef');
+      grd.addColorStop(0.50, '#bfc7d1');
+      grd.addColorStop(0.76, '#dfe4ec');
+      grd.addColorStop(0.92, '#c8d0da');
+      grd.addColorStop(1.00, '#78808a');
+      g.fillStyle = grd;
+      g.fillRect(0, 0, 512, 128);
+      // Sulcos circunferenciais sutis indicando a trilha dupla de impacto (foco grosso r=0,955 e foco fino r=0,745)
+      for (const [yBand, hBand, alpha] of [[32, 14, 0.22], [95, 9, 0.20]]) {
+        g.fillStyle = '#3c434d';
+        g.globalAlpha = alpha;
+        g.fillRect(0, yBand, 512, hBand);
+      }
+      g.fillStyle = '#ffffff';
+      g.globalAlpha = 0.14;
+      for (let i = 0; i < 42; i++) {
+        g.fillRect((i * 73) % 512, (i * 19) % 122, 48, 2);
+      }
+      const t = new THREE.CanvasTexture(c);
+      t.wrapS = THREE.RepeatWrapping;
+      t.wrapT = THREE.ClampToEdgeWrapping;
+      t.colorSpace = THREE.SRGBColorSpace;
+      return t;
+    }
     const glowTex = makeGlowTexture();
 
     /* ============================ MATERIAIS ============================ */
@@ -523,16 +500,52 @@
       housing: new THREE.MeshStandardMaterial({ color: 0x101924, metalness: 0.25, roughness: 0.88, envMapIntensity: 0.08, transparent: true, opacity: 0.88, side: THREE.DoubleSide }),
       housingFront: new THREE.MeshStandardMaterial({ color: 0x182635, metalness: 0.35, roughness: 0.72, envMapIntensity: 0.12, transparent: true, opacity: 0.84, side: THREE.DoubleSide, depthWrite: false }),
       nickel: new THREE.MeshPhysicalMaterial({ color: 0xcfc8b8, metalness: 0.96, roughness: 0.18, clearcoat: 0.6, clearcoatRoughness: 0.12, side: THREE.DoubleSide }),
-      moly: new THREE.MeshStandardMaterial({ color: 0x66707a, metalness: 0.92, roughness: 0.32, emissive: 0x000000, emissiveIntensity: 0 }),
-      tungsten: new THREE.MeshPhysicalMaterial({ color: 0xc2c7cf, metalness: 0.96, roughness: 0.22, clearcoat: 0.4, map: makeStripeTexture('#c8ccd2', '#3a3f46', 30), emissive: 0x000000, emissiveIntensity: 0, side: THREE.DoubleSide }),
+      moly: new THREE.MeshStandardMaterial({ color: 0x46505a, metalness: 0.90, roughness: 0.36, emissive: 0x000000, emissiveIntensity: 0 }),
+      tungsten: new THREE.MeshPhysicalMaterial({ color: 0xd8dee6, metalness: 0.95, roughness: 0.20, clearcoat: 0.45, map: makeFocalTrackTexture(), emissive: 0x000000, emissiveIntensity: 0, side: THREE.DoubleSide }),
       copper: new THREE.MeshPhysicalMaterial({ color: 0xd9824e, metalness: 0.96, roughness: 0.22, clearcoat: 0.5, clearcoatRoughness: 0.15, emissive: 0x000000, emissiveIntensity: 0 }),
       copperRotor: new THREE.MeshPhysicalMaterial({ color: 0xd9824e, metalness: 0.95, roughness: 0.25, clearcoat: 0.4, map: makeStripeTexture('#e0915c', '#5a2a10', 16), emissive: 0x000000, emissiveIntensity: 0 }),
       aluminum: new THREE.MeshPhysicalMaterial({ color: 0xbfeaff, metalness: 0.72, roughness: 0.15, clearcoat: 1, transparent: true, opacity: 0.65, emissive: 0x083848, emissiveIntensity: 0.35, side: THREE.DoubleSide }),
       metalDark: new THREE.MeshStandardMaterial({ color: 0x2a3644, metalness: 0.88, roughness: 0.34 }),
       metalLight: new THREE.MeshPhysicalMaterial({ color: 0x5c6f82, metalness: 0.85, roughness: 0.26, clearcoat: 0.35 }),
       lead: new THREE.MeshStandardMaterial({ color: 0x59606a, metalness: 0.8, roughness: 0.38 }),
-      soft: new THREE.MeshPhysicalMaterial({ color: 0xff8f86, roughness: 0.5, metalness: 0, transparent: true, opacity: 0.2, side: THREE.DoubleSide, depthWrite: false, emissive: 0x3a0a08, emissiveIntensity: 0.3 }),
-      bone: new THREE.MeshPhysicalMaterial({ color: 0xf3e8cf, roughness: 0.42, metalness: 0.05, transparent: true, opacity: 0.62, emissive: 0x2a2010, emissiveIntensity: 0.25, clearcoat: 0.5 }),
+      soft: (() => {
+        const mat = new THREE.MeshPhysicalMaterial({
+          color: 0x9cd4e6,
+          emissive: 0x08202c,
+          emissiveIntensity: 0.10,
+          roughness: 0.35,
+          metalness: 0.02,
+          envMapIntensity: 0.32,
+          clearcoat: 0.22,
+          clearcoatRoughness: 0.40,
+          transparent: true,
+          opacity: 0.22,
+          side: THREE.FrontSide,
+          depthWrite: false,
+        });
+        mat.onBeforeCompile = (shader) => {
+          shader.fragmentShader = shader.fragmentShader.replace(
+            '#include <dithering_fragment>',
+            `
+            vec3 rimV = normalize(vViewPosition);
+            vec3 rimN = length(normal) > 0.001 ? normalize(normal) : vec3(0.0, 0.0, 1.0);
+            float rimNdotV = clamp(abs(dot(rimN, rimV)), 0.0, 1.0);
+            float rimFresnel = pow(1.0 - rimNdotV, 2.5);
+            gl_FragColor.rgb += vec3(0.20, 0.72, 0.88) * rimFresnel * 0.34;
+            gl_FragColor.a = clamp(gl_FragColor.a + rimFresnel * 0.20, 0.0, 0.46);
+            #include <dithering_fragment>
+            `
+          );
+        };
+        mat.customProgramCacheKey = () => 'radlab-atlas-skin-fresnel-v1';
+        return mat;
+      })(),
+      bone: new THREE.MeshStandardMaterial({
+        color: 0xebe4d5,
+        roughness: 0.52,
+        metalness: 0.03,
+        envMapIntensity: 0.42,
+      }),
       marrow: new THREE.MeshStandardMaterial({ color: 0x8a1f24, roughness: 0.7, metalness: 0.05, transparent: true, opacity: 0.8 }),
       carbon: new THREE.MeshPhysicalMaterial({ color: 0x121922, metalness: 0.45, roughness: 0.38, clearcoat: 0.55, transparent: true, opacity: 0.55, depthWrite: false }),
     };
@@ -596,9 +609,13 @@
     tube.position.set(-FS_LOCAL_X * TUBE_SCALE, TRACK_R * TUBE_SCALE, 0);
     headAssembly.add(tube);
 
-    // 1. Envelope de vidro pirex/borossilicato (vácuo): fundo escuro profundo (#040810) totalmente limpo no interior
-    //    para contraste máximo aos elétrons e fótons, com contorno translúcido sutil apenas nas bordas (opacity: 0.12, sem reflexo central)
-    const glassProfile = [[0.001, -3.55], [0.32, -3.55], [0.38, -3.3], [0.55, -3.08], [1.12, -2.7], [1.42, -2.2], [1.42, 2.45], [1.12, 2.95], [0.62, 3.2], [0.6, 4.25], [0.001, 4.35]];
+    // 1. Envelope de vidro pirex/borossilicato (silhueta de garrafa fiel à Fig. 7.10B do Bushong):
+    //    fundo curto no cátodo (-1.38), bulbo central compacto (-0.35..+1.88, r=1.32) e pescoço longo e fino (+2.36..+4.88, r≈0.56)
+    const glassProfile = [
+      [0.001, -1.38], [0.36, -1.38], [0.44, -1.26], [0.92, -1.08], [1.26, -0.78],
+      [1.32, -0.35], [1.32, 1.88], [1.22, 2.05], [0.84, 2.22],
+      [0.57, 2.36], [0.56, 4.88], [0.34, 4.98], [0.001, 5.00]
+    ];
     const glassPts = glassProfile.map(([r, h]) => new THREE.Vector2(r, h));
     // Fundo escuro profundo (#040810) na parede interna traseira da câmara de vácuo (elimina qualquer brilho de fundo entre Cátodo e Ânodo)
     const vacBackPts = glassProfile.map(([r, h]) => new THREE.Vector2(r * 0.985, h));
@@ -620,17 +637,17 @@
     }
     tube.add(glassRimGroup);
 
-    // 1b. Banho de Óleo Mineral Isolante (Dielétrico) RESTRITO ÀS BORDAS EM CORTE LONGITUDINAL:
-    //     Renderizado exclusivamente nas cavidades periféricas em corte (faixa superior junto ao Fole de Expansão,
-    //     faixa inferior e extremidades externas ao bulbo de vidro), sem passar na frente nem atrás da área central da ampola.
+    // 1b. Banho de Óleo Mineral Isolante (Dielétrico) acompanhando o contorno compacto entre ampola e cúpula
     const oilAnnularProfile = [
-      [0.01, -3.86], [1.66, -3.86], [1.78, -3.72], [1.78, 4.42], [1.64, 4.54], [0.01, 4.54],
-      [0.01, 4.37], [0.63, 4.27], [0.65, 3.20], [1.15, 2.95], [1.45, 2.45],
-      [1.45, -2.20], [1.15, -2.70], [0.58, -3.08], [0.41, -3.30], [0.35, -3.56], [0.01, -3.56], [0.01, -3.86]
+      [0.01, -1.66], [1.10, -1.66], [1.25, -1.54], [1.37, -1.10], [1.62, -0.62],
+      [1.70, -0.20], [1.70, 2.02], [1.59, 2.38], [1.31, 2.82],
+      [1.27, 5.04], [1.12, 5.18], [0.01, 5.18],
+      [0.01, 5.03], [0.36, 5.00], [0.59, 4.88], [0.60, 2.36], [0.87, 2.22],
+      [1.25, 2.05], [1.35, 1.88], [1.35, -0.35], [1.29, -0.78], [0.95, -1.08],
+      [0.47, -1.26], [0.39, -1.39], [0.01, -1.39], [0.01, -1.66]
     ];
     const oilAnnularPts = oilAnnularProfile.map(([r, h]) => new THREE.Vector2(r, h));
     const oilBathGroup = new THREE.Group();
-    // Apenas duas faixas periféricas estreitas em arco no topo (junto ao Fole) e na base (nunca atrás nem na frente do centro da ampola)
     const OIL_ARC = Math.PI * 0.20;
     for (const [phiStart, phiEdge] of [
       [CUT_START, CUT_START],
@@ -642,7 +659,6 @@
       const edgeArr = oilAnnularPts.map((p) => new THREE.Vector3(p.x * Math.sin(phiEdge), p.y, p.x * Math.cos(phiEdge)).applyAxisAngle(Z_AXIS, -Math.PI / 2));
       oilBathGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(edgeArr), lineMat(0x9a7422, 0.35)));
     }
-    // Faces planas de seção transversal do óleo restritas às bordas superior e inferior do corte
     const oilShape2D = new THREE.Shape();
     oilAnnularProfile.forEach(([r, h], idx) => {
       if (idx === 0) oilShape2D.moveTo(h, r);
@@ -656,45 +672,46 @@
     }
     tube.add(oilBathGroup);
 
-    // 1c. Fole de Expansão do Óleo (cilindro sanfonado na lateral interna esquerda do cabeçote que se comprime/dilata com a temperatura)
+    // 1c. Fole de Expansão do Óleo compacto na extremidade catódica interna da cúpula
     const oilBellowsGroup = new THREE.Group();
-    oilBellowsGroup.position.set(-3.26, 1.12, -0.18);
+    oilBellowsGroup.position.set(-1.30, 0.98, -0.10);
     tube.add(oilBellowsGroup);
-    // Flange fixo na parede lateral esquerda interna do cabeçote
-    const bellowsFlange = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.08, 48), M.metalDark);
+    const bellowsFlange = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.06, 36), M.metalDark);
     bellowsFlange.rotation.z = Math.PI / 2;
-    bellowsFlange.position.x = -0.56;
+    bellowsFlange.position.x = -0.33;
     oilBellowsGroup.add(bellowsFlange);
-    // Corpo cilíndrico sanfonado (7 dobras metálicas em bronze/latão flexível)
     const bellowsMat = new THREE.MeshPhysicalMaterial({ color: 0xd89b48, metalness: 0.88, roughness: 0.26, clearcoat: 0.45, emissive: 0x3a1800, emissiveIntensity: 0.15 });
     const bellowsAccordionGrp = new THREE.Group();
-    bellowsAccordionGrp.position.x = -0.52;
+    bellowsAccordionGrp.position.x = -0.30;
     oilBellowsGroup.add(bellowsAccordionGrp);
-    const BELLOWS_BASE_LEN = 0.86;
-    const N_PLEATS = 7;
+    const BELLOWS_BASE_LEN = 0.42;
+    const N_PLEATS = 6;
     for (let i = 0; i < N_PLEATS; i++) {
       const px = ((i + 0.5) / N_PLEATS) * BELLOWS_BASE_LEN;
-      const pleat = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.042, 20, 48), bellowsMat);
+      const pleat = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.030, 18, 40), bellowsMat);
       pleat.rotation.y = Math.PI / 2;
       pleat.position.x = px;
       bellowsAccordionGrp.add(pleat);
-      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, BELLOWS_BASE_LEN / N_PLEATS, 36), M.metalDark);
+      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.135, BELLOWS_BASE_LEN / N_PLEATS, 28), M.metalDark);
       neck.rotation.z = Math.PI / 2;
       neck.position.x = px;
       bellowsAccordionGrp.add(neck);
     }
-    // Tampa móvel (êmbolo do fole) + haste indicadora de dilatação volumétrica do óleo
-    const bellowsCap = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.06, 48), M.copper);
+    const bellowsCap = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.045, 36), M.copper);
     bellowsCap.rotation.z = Math.PI / 2;
-    bellowsCap.position.x = -0.52 + BELLOWS_BASE_LEN;
+    bellowsCap.position.x = -0.30 + BELLOWS_BASE_LEN;
     oilBellowsGroup.add(bellowsCap, edges(bellowsCap, 0xffb020, 0.65));
-    const bellowsGuideRod = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.95, 24), M.metalLight);
+    const bellowsGuideRod = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.48, 20), M.metalLight);
     bellowsGuideRod.rotation.z = Math.PI / 2;
-    bellowsGuideRod.position.x = -0.08;
+    bellowsGuideRod.position.x = -0.06;
     oilBellowsGroup.add(bellowsGuideRod);
 
-    // 2. Cabeçote Blindado (Cúpula ~45 cm na cena): dividido em corpo estrutural + parede frontal com transparência automática (85% transparente na Câmera 1)
-    const housingProfile = [[0.001, -3.95], [1.72, -3.95], [1.85, -3.8], [1.85, 4.5], [1.7, 4.65], [0.001, 4.65]];
+    // 2. Cabeçote Blindado (Cúpula compacta e abaulada no centro, fiel à Fig. 7.3 do Bushong)
+    const housingProfile = [
+      [0.001, -1.72], [1.14, -1.72], [1.30, -1.58], [1.42, -1.10], [1.68, -0.62],
+      [1.76, -0.20], [1.76, 2.02], [1.64, 2.38], [1.36, 2.82],
+      [1.32, 5.08], [1.16, 5.25], [0.001, 5.25]
+    ];
     const housingPts = housingProfile.map(([r, h]) => new THREE.Vector2(r, h));
     const housingBack = cutLathe(housingProfile, M.housing, 0x00e5ff, 0.75, 96, true);
     tube.add(housingBack);
@@ -707,59 +724,193 @@
     const housingFrontWall = new THREE.Mesh(housingFrontGeo, M.housingFront);
     tube.add(housingFrontWall);
 
-    // Anéis técnicos no cabeçote (arco traseiro e arco frontal que acompanha a transparência da parede frontal)
+    // Anéis técnicos no cabeçote adaptados aos raios abaulados (extremidades estreitas e bojo central)
     const housingRingMat = new THREE.MeshStandardMaterial({ color: 0x00b8d4, emissive: 0x006680, emissiveIntensity: 0.45, metalness: 0.85, roughness: 0.25, transparent: true, opacity: 0.78 });
     const housingRingFrontMat = new THREE.MeshStandardMaterial({ color: 0x00b8d4, emissive: 0x006680, emissiveIntensity: 0.35, metalness: 0.85, roughness: 0.25, transparent: true, opacity: 0.78, depthWrite: false });
-    for (const x of [-3.2, -1.0, 1.0, 3.6]) {
-      const ringBack = new THREE.Mesh(new THREE.TorusGeometry(1.86, 0.022, 24, 96, CUT_LEN), housingRingMat);
+    for (const [xRing, rRing] of [[-1.18, 1.41], [-0.10, 1.77], [1.95, 1.77], [4.65, 1.33]]) {
+      const ringBack = new THREE.Mesh(new THREE.TorusGeometry(rRing, 0.022, 24, 96, CUT_LEN), housingRingMat);
       ringBack.rotation.set(0, Math.PI / 2, 0); ringBack.rotateZ(CUT_START + Math.PI);
-      ringBack.position.x = x; tube.add(ringBack);
+      ringBack.position.x = xRing; tube.add(ringBack);
 
-      const ringFront = new THREE.Mesh(new THREE.TorusGeometry(1.86, 0.022, 24, 64, FRONT_LEN), housingRingFrontMat);
+      const ringFront = new THREE.Mesh(new THREE.TorusGeometry(rRing, 0.022, 24, 64, FRONT_LEN), housingRingFrontMat);
       ringFront.rotation.set(0, Math.PI / 2, 0); ringFront.rotateZ(FRONT_START + Math.PI);
-      ringFront.position.x = x; tube.add(ringFront);
+      ringFront.position.x = xRing; tube.add(ringFront);
     }
-    // Receptáculos superiores dos cabos de Alta Tensão (−kVp no lado do cátodo e +kVp no lado do ânodo)
-    for (const x of [-2.6, 3.0]) {
-      const boot = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.42, 0.75, 48), M.metalDark);
-      boot.position.set(x, 2.05, -0.35);
+    // Materiais de engenharia para selagens vidro-metal (Kovar/Cerâmica) e condutores AT imersos em óleo
+    const sealCeramicMat = new THREE.MeshPhysicalMaterial({ color: 0xd9e3eb, roughness: 0.28, metalness: 0.06, clearcoat: 0.55 });
+    const hvInsulMat = new THREE.MeshStandardMaterial({ color: 0x1a2634, metalness: 0.42, roughness: 0.48 });
+    function addStraightRod(parent, a, b, r, mat, segs = 20) {
+      const len = a.distanceTo(b);
+      if (len < 1e-4) return null;
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, segs), mat);
+      m.position.addVectors(a, b).multiplyScalar(0.5);
+      m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3().subVectors(b, a).normalize());
+      parent.add(m);
+      return m;
+    }
+
+    // Receptáculos superiores proporcionais (−kVp lado cátodo e +kVp lado ânodo) e cabos externos de Alta Tensão
+    for (const [xBoot, yBoot, zBoot] of [[-0.55, 1.94, -0.32], [3.95, 1.56, -0.28]]) {
+      const boot = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.36, 0.68, 40), M.metalDark);
+      boot.position.set(xBoot, yBoot, zBoot);
       boot.rotation.x = -0.22;
       tube.add(boot);
-      const ringBoot = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.03, 16, 48), housingRingMat);
+      const bootLug = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 0.12, 24), M.copper);
+      bootLug.position.set(xBoot, yBoot - 0.32, zBoot + 0.07);
+      bootLug.rotation.x = -0.22;
+      tube.add(bootLug);
+      const ringBoot = new THREE.Mesh(new THREE.TorusGeometry(0.29, 0.026, 16, 40), housingRingMat);
       ringBoot.rotation.x = Math.PI / 2 - 0.22;
-      ringBoot.position.set(x, 2.38, -0.42);
+      ringBoot.position.set(xBoot, yBoot + 0.30, zBoot - 0.07);
       tube.add(ringBoot);
+      const hvCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(xBoot, yBoot + 0.30, zBoot - 0.07),
+        new THREE.Vector3(xBoot * 0.92, yBoot + 1.25, -1.65),
+        new THREE.Vector3(xBoot * 0.68, yBoot + 2.10, -4.30),
+      ]);
+      tube.add(new THREE.Mesh(new THREE.TubeGeometry(hvCurve, 36, 0.11, 18, false), M.metalDark));
     }
 
-    /* ---------- CÁTODO (à esquerda, dentro da ampola) ---------- */
+    // Condutor isolado no óleo: selagem hermética do cátodo (-kVp) -> receptáculo (-0.55), contornando o fole
+    const cathOilHvCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-1.56, 0, -0.02),
+      new THREE.Vector3(-1.60, 0.56, -0.44),
+      new THREE.Vector3(-1.25, 1.32, -0.44),
+      new THREE.Vector3(-0.55, 1.64, -0.26),
+    ]);
+    tube.add(new THREE.Mesh(new THREE.TubeGeometry(cathOilHvCurve, 36, 0.050, 16, false), hvInsulMat));
+
+    // Condutor isolado no óleo: selagem hermética do ânodo (+kVp) -> receptáculo (+3.95), fora do vidro e do estator
+    const anodeOilHvCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(5.12, 0, 0),
+      new THREE.Vector3(5.14, 0.72, -0.14),
+      new THREE.Vector3(4.78, 1.14, -0.22),
+      new THREE.Vector3(3.95, 1.27, -0.22),
+    ]);
+    tube.add(new THREE.Mesh(new THREE.TubeGeometry(anodeOilHvCurve, 36, 0.050, 16, false), hvInsulMat));
+
+    /* ---------- CÁTODO DE FOCO DUPLO COMPACTO PRÓXIMO AO ÂNODO (Bushong pág. 133 / Fig. 7.10B) ---------- */
     const cathode = new THREE.Group();
-    cathode.position.set(-1.7, -TRACK_R, 0);
+    cathode.position.set(1.12, -TRACK_R, 0);
     tube.add(cathode);
-    // capa focalizadora (níquel) em corte
-    cathode.add(cutLathe([[0.001, -0.3], [0.4, -0.3], [0.42, 0.15], [0.33, 0.17], [0.26, 0.03], [0.001, 0.03]], M.nickel, 0xffe6a0, 0.5, 64));
-    // filamentos de tungstênio (fino e grosso)
-    function makeFilament(len, r, turns, y) {
+
+    // Capa focalizadora compacta dividida em corte (+Z aberto) com duas cavidades rebaixadas separadas (foco fino 0,6 / foco grosso 1,2)
+    const cupShape = new THREE.Shape();
+    cupShape.moveTo(-0.18, -0.23);
+    cupShape.lineTo(0.14, -0.23);
+    cupShape.lineTo(0.14, -0.17);
+    cupShape.lineTo(-0.01, -0.17);
+    cupShape.lineTo(-0.01, -0.014);
+    cupShape.lineTo(0.13, -0.014);
+    cupShape.lineTo(0.13, 0.046);
+    cupShape.lineTo(0.01, 0.046);
+    cupShape.lineTo(0.01, 0.16);
+    cupShape.lineTo(0.14, 0.16);
+    cupShape.lineTo(0.14, 0.22);
+    cupShape.lineTo(-0.18, 0.22);
+    cupShape.lineTo(-0.21, 0.17);
+    cupShape.lineTo(-0.21, -0.18);
+    cupShape.closePath();
+
+    const cupGeo = new THREE.ExtrudeGeometry(cupShape, { depth: 0.17, bevelEnabled: true, bevelThickness: 0.010, bevelSize: 0.010, bevelSegments: 2 });
+    cupGeo.translate(0, 0, -0.155);
+    const cupBody = new THREE.Mesh(cupGeo, M.nickel);
+    cathode.add(cupBody, edges(cupBody, 0xffe6a0, 0.45));
+
+    const cupBackWall = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.45, 0.045), M.moly);
+    cupBackWall.position.set(-0.03, -0.005, -0.18);
+    cathode.add(cupBackWall);
+    const cupRearCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.17, 0.11, 28), M.moly);
+    cupRearCollar.rotation.z = Math.PI / 2;
+    cupRearCollar.position.set(-0.24, 0, -0.03);
+    cathode.add(cupRearCollar);
+    const fineRecessFloor = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.10, 0.18), M.metalDark);
+    fineRecessFloor.position.set(0.015, 0.10, -0.035);
+    const coarseRecessFloor = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.14, 0.30), M.metalDark);
+    coarseRecessFloor.position.set(-0.004, -0.095, -0.02);
+    cathode.add(fineRecessFloor, coarseRecessFloor);
+
+    // Filamentos de tungstênio (foco fino 0,6 mm superior / foco grosso 1,2 mm inferior)
+    function makeFilament(len, r, turns, y, xBase) {
       const mat = new THREE.MeshPhysicalMaterial({ color: 0x9aa0a8, metalness: 0.92, roughness: 0.24, clearcoat: 0.35, emissive: 0xff5a08, emissiveIntensity: 0 });
-      const coil = new THREE.Mesh(new THREE.TubeGeometry(new Helix(len, r, turns), turns * 24, 0.009, 24, false), mat);
-      coil.position.set(0.085, y, 0);
-      const postMat = M.metalDark;
+      const coil = new THREE.Mesh(new THREE.TubeGeometry(new Helix(len, r, turns), turns * 24, 0.008, 18, false), mat);
+      coil.position.set(xBase + 0.06, y, 0);
       for (const s of [-1, 1]) {
-        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.08, 32), postMat);
-        post.rotation.z = Math.PI / 2; post.position.set(0.05, y, s * len / 2);
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.075, 20), M.nickel);
+        post.rotation.z = Math.PI / 2;
+        post.position.set(xBase + 0.025, y, s * len * 0.5);
         cathode.add(post);
       }
       cathode.add(coil);
       return { coil, mat, len };
     }
     const filaments = {
-      fine: makeFilament(0.16, 0.026, 9, 0.075),
-      coarse: makeFilament(0.3, 0.032, 15, -0.075),
+      fine: makeFilament(0.14, 0.020, 9, 0.10, 0.018),
+      coarse: makeFilament(0.27, 0.025, 14, -0.10, 0.0),
     };
-    // braço de sustentação do cátodo
-    const armCurve = new THREE.CatmullRomCurve3([new THREE.Vector3(-2.0, -TRACK_R, 0), new THREE.Vector3(-2.6, -0.65, 0), new THREE.Vector3(-3.15, -0.18, 0), new THREE.Vector3(-3.6, 0, 0)]);
-    tube.add(new THREE.Mesh(new THREE.TubeGeometry(armCurve, 64, 0.07, 32, false), M.metalDark));
 
-    /* ---------- ÂNODO GIRATÓRIO (à direita, dentro da ampola) ---------- */
+    // Base cilíndrica metálica curta e robusta montada no fundo catódico (-0.95..+0.28) + braço curto deslocado + selagem vidro-metal (-1.38)
+    const cathKovarFerrule = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.32, 0.22, 36), M.nickel);
+    cathKovarFerrule.rotation.z = Math.PI / 2;
+    cathKovarFerrule.position.set(-1.35, 0, 0);
+    const cathCeramicPress = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.28, 0.11, 32), sealCeramicMat);
+    cathCeramicPress.rotation.z = Math.PI / 2;
+    cathCeramicPress.position.set(-1.48, 0, 0);
+    const cathHvCap = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.20, 0.10, 24), M.metalDark);
+    cathHvCap.rotation.z = Math.PI / 2;
+    cathHvCap.position.set(-1.56, 0, 0);
+    tube.add(cathKovarFerrule, edges(cathKovarFerrule, 0x00e5ff, 0.45), cathCeramicPress, cathHvCap);
+
+    // Tambor/pedestal metálico curto e robusto em corte (+Z aberto para expor os 3 pinos/condutores internos)
+    const cathPedestalDrum = cutLathe([
+      [0.10, -1.12], [0.22, -1.12], [0.22, -0.95], [0.27, -0.95], [0.27, 0.28], [0.10, 0.28]
+    ], M.metalLight, 0x00e5ff, 0.45, 48, true);
+    tube.add(cathPedestalDrum);
+    const pedRearFlange = new THREE.Mesh(new THREE.CylinderGeometry(0.285, 0.285, 0.09, 32), M.metalDark);
+    pedRearFlange.rotation.z = Math.PI / 2;
+    pedRearFlange.position.set(-0.92, 0, 0);
+    const pedFrontCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.10, 32), M.nickel);
+    pedFrontCollar.rotation.z = Math.PI / 2;
+    pedFrontCollar.position.set(0.26, 0, 0);
+    tube.add(pedRearFlange, pedFrontCollar);
+
+    const stemP0 = new THREE.Vector3(-1.38, 0, 0);
+    const stemP1 = new THREE.Vector3(0.28, 0, 0);
+    const stemP2 = new THREE.Vector3(0.74, -TRACK_R, 0);
+    const stemP3 = new THREE.Vector3(0.90, -TRACK_R, 0);
+    // Braço curto deslocado com isolador rígido até a capa focalizadora (1.12)
+    addStraightRod(tube, stemP1, stemP2, 0.115, M.metalLight, 24);
+    addStraightRod(tube, stemP2, stemP3, 0.11, M.metalLight, 24);
+    for (const jPt of [stemP1, stemP2]) {
+      const knuckle = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.135, 0.15, 24), M.metalDark);
+      knuckle.rotation.x = Math.PI / 2;
+      knuckle.position.copy(jPt);
+      tube.add(knuckle, edges(knuckle, 0x00e5ff, 0.35));
+    }
+
+    const conductorSpecs = [
+      { dy: 0.0, dz: -0.045, endY: 0.015, mat: M.metalLight },  // Condutor comum
+      { dy: 0.05, dz: 0.022, endY: 0.10, mat: M.nickel },     // Foco fino (0,6 mm)
+      { dy: -0.05, dz: 0.022, endY: -0.10, mat: M.copper },   // Foco grosso (1,2 mm)
+    ];
+    for (const spec of conductorSpecs) {
+      const off = new THREE.Vector3(0, spec.dy, spec.dz);
+      const q0 = new THREE.Vector3(-1.53, spec.dy, spec.dz);
+      const q1 = stemP1.clone().add(off);
+      const q2 = stemP2.clone().add(off);
+      const q3 = new THREE.Vector3(0.90, -TRACK_R + spec.dy, spec.dz);
+      const q4 = new THREE.Vector3(1.04, -TRACK_R + spec.endY, spec.dz);
+      addStraightRod(tube, q0, q1, 0.016, spec.mat, 14);
+      addStraightRod(tube, q1, q2, 0.015, spec.mat, 14);
+      addStraightRod(tube, q2, q3, 0.015, spec.mat, 14);
+      addStraightRod(tube, q3, q4, 0.014, spec.mat, 14);
+      const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.18, 16), spec.mat);
+      pin.rotation.z = Math.PI / 2;
+      pin.position.set(-1.46, spec.dy, spec.dz);
+      tube.add(pin);
+    }
+
+    /* ---------- ÂNODO GIRATÓRIO (pista focal evidente + rotor cilíndrico longo no pescoço + estator externo) ---------- */
     const anode = new THREE.Group();
     anode.position.set(ANODE_X, 0, 0);
     tube.add(anode);
@@ -771,62 +922,161 @@
       return new THREE.Mesh(g, mat);
     };
     const k = ANODE_BEVEL / ANODE_R;
-    const disk = latheX([[0.001, 0], [ANODE_R, ANODE_BEVEL], [ANODE_R, 0.36], [0.001, 0.36]], M.moly, 96);
-    const track = latheX([[0.7, 0.7 * k - 0.006], [1.07, 1.07 * k - 0.006]], M.tungsten, 96);
-    const backPlate = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 0.1, 64), M.copper);
-    backPlate.rotation.z = Math.PI / 2; backPlate.position.x = 0.41;
-    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.6, 64), M.copper);
-    stem.rotation.z = Math.PI / 2; stem.position.x = 0.75;
-    const rotor = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 1.5, 64), M.copperRotor);
-    rotor.rotation.z = Math.PI / 2; rotor.position.x = 1.8;
-    spin.add(disk, track, backPlate, stem, rotor);
-    const bearing = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.3, 48), M.metalDark);
-    bearing.rotation.z = Math.PI / 2; bearing.position.x = 2.7; anode.add(bearing);
-    // estator (bobinas fora do vidro)
-    const statorMat = new THREE.MeshPhysicalMaterial({ color: 0xa45a2a, metalness: 0.92, roughness: 0.28, clearcoat: 0.35 });
-    for (const x of [1.55, 1.95, 2.35]) {
-      const coil = new THREE.Mesh(new THREE.TorusGeometry(0.8, 0.07, 32, 64), statorMat);
-      coil.rotation.y = Math.PI / 2; coil.position.x = x; anode.add(coil);
-    }
+    const disk = latheX([[0.001, 0], [0.58, 0.58 * k], [ANODE_R, ANODE_BEVEL], [ANODE_R, 0.39], [0.52, 0.39], [0.38, 0.32], [0.001, 0.32]], M.moly, 96);
+    const track = latheX([[0.64, 0.64 * k - 0.012], [1.03, 1.03 * k - 0.012]], M.tungsten, 96);
+    const bevelRimMat = new THREE.MeshStandardMaterial({ color: 0x2b323b, metalness: 0.90, roughness: 0.36 });
+    const rimOuter = new THREE.Mesh(new THREE.TorusGeometry(1.03, 0.014, 12, 72), bevelRimMat);
+    rimOuter.rotation.y = Math.PI / 2;
+    rimOuter.position.x = 1.03 * k - 0.006;
+    const rimInner = new THREE.Mesh(new THREE.TorusGeometry(0.64, 0.013, 12, 64), bevelRimMat);
+    rimInner.rotation.y = Math.PI / 2;
+    rimInner.position.x = 0.64 * k - 0.006;
+    const backPlate = new THREE.Mesh(new THREE.CylinderGeometry(0.74, 0.74, 0.09, 64), M.copper);
+    backPlate.rotation.z = Math.PI / 2;
+    backPlate.position.x = 0.43;
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.10, 0.62, 48), M.copper);
+    stem.rotation.z = Math.PI / 2;
+    stem.position.x = 0.68;
+    // Rotor cilíndrico longo ocupando quase metade do tubo dentro do pescoço estreito (tube x = 2.52..4.76)
+    const rotor = new THREE.Mesh(new THREE.CylinderGeometry(0.39, 0.39, 2.24, 64), M.copperRotor);
+    rotor.rotation.z = Math.PI / 2;
+    rotor.position.x = 2.04;
+    spin.add(disk, track, rimOuter, rimInner, backPlate, stem, rotor);
 
-    /* ---------- JANELA DE BERÍLIO, FILTRO DE ALUMÍNIO E COLIMADOR LUMINOSO (SOLIDÁRIOS AO CABEÇOTE) ---------- */
-    const windowBe = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.016, 64), new THREE.MeshPhysicalMaterial({ color: 0x7ff0ff, emissive: 0x0a5a66, emissiveIntensity: 0.35, transparent: true, opacity: 0.55, metalness: 0.3, roughness: 0.15, clearcoat: 0.8 }));
-    windowBe.position.set(0, (TRACK_R - 1.82) * TUBE_SCALE, 0);
+    // Marcador 3D estacionário do ponto focal sobre a face chanfrada da pista de tungstênio (visível de perfil na Câmera 1)
+    const focalSpotHolder = new THREE.Group();
+    focalSpotHolder.rotation.z = Math.atan(k);
+    focalSpotHolder.position.set(TRACK_R * k - 0.015, -TRACK_R, 0);
+    const focalSpotMat = new THREE.MeshBasicMaterial({
+      color: 0xffa644, transparent: true, opacity: 0.28,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+    });
+    const focalSpotMesh = new THREE.Mesh(new THREE.SphereGeometry(0.105, 20, 14), focalSpotMat);
+    focalSpotMesh.scale.set(0.28, 0.85, 1.0);
+    focalSpotHolder.add(focalSpotMesh);
+    anode.add(focalSpotHolder);
+
+    const bearing = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.30, 40), M.metalDark);
+    bearing.rotation.z = Math.PI / 2;
+    bearing.position.x = 3.24;
+    anode.add(bearing);
+
+    // Selagem hermética vidro-metal na extremidade superior do pescoço do ânodo (tube x ≈ +5,00 => anode x ≈ 3,40)
+    const anodeKovarFerrule = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.29, 0.18, 36), M.nickel);
+    anodeKovarFerrule.rotation.z = Math.PI / 2;
+    anodeKovarFerrule.position.x = 3.38;
+    const anodeCeramicSeal = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.20, 0.10, 32), sealCeramicMat);
+    anodeCeramicSeal.rotation.z = Math.PI / 2;
+    anodeCeramicSeal.position.x = 3.46;
+    const anodeHvStud = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.095, 0.14, 24), M.copper);
+    anodeHvStud.rotation.z = Math.PI / 2;
+    anodeHvStud.position.x = 3.52;
+    anode.add(anodeKovarFerrule, edges(anodeKovarFerrule, 0x00e5ff, 0.45), anodeCeramicSeal, anodeHvStud);
+
+    // Estator de indução estritamente FORA do pescoço longo de vidro (r ≈ 0,56 em tube x = 2,36..4,88 => anode x = 0,76..3,28)
+    const statorMat = new THREE.MeshPhysicalMaterial({ color: 0xb8652e, metalness: 0.90, roughness: 0.26, clearcoat: 0.35, side: THREE.DoubleSide });
+    const statorCapGeo = new THREE.CircleGeometry(0.056, 20);
+    for (const xCoil of [1.18, 1.50, 1.82, 2.14, 2.46, 2.78]) {
+      const coil = new THREE.Mesh(new THREE.TorusGeometry(0.76, 0.056, 22, 64, CUT_LEN), statorMat);
+      coil.rotation.set(0, Math.PI / 2, 0);
+      coil.rotateZ(CUT_START + Math.PI);
+      coil.position.x = xCoil;
+      anode.add(coil);
+      for (const phi of [CUT_START, CUT_START + CUT_LEN]) {
+        const cap = new THREE.Mesh(statorCapGeo, statorMat);
+        cap.position.set(xCoil, -0.76 * Math.sin(phi), 0.76 * Math.cos(phi));
+        cap.rotation.y = Math.PI / 2;
+        cap.rotateX(phi);
+        anode.add(cap);
+      }
+    }
+    const statorCore = cutLathe([[0.83, 1.04], [0.97, 1.04], [0.97, 2.92], [0.83, 2.92], [0.83, 1.04]], M.metalDark, 0x00e5ff, 0.42, 64, true);
+    anode.add(statorCore);
+
+    /* ---------- JANELA DE BERÍLIO, FILTRO DE ALUMÍNIO E COLIMADOR RENTE AO CABEÇOTE COMPACTO ---------- */
+    const windowBe = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.088, 0.014, 48), new THREE.MeshPhysicalMaterial({ color: 0x7ff0ff, emissive: 0x0a5a66, emissiveIntensity: 0.35, transparent: true, opacity: 0.55, metalness: 0.3, roughness: 0.15, clearcoat: 0.8 }));
+    windowBe.position.set(0, (TRACK_R - 1.74) * TUBE_SCALE, 0);
     headAssembly.add(windowBe);
 
-    // Placa fina na saída do cabeçote representando o Filtro de Alumínio (2,5 mm Al)
-    const filterAl = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.014, 0.44), M.aluminum);
+    // Colar curto de acoplamento rente à parede inferior do cabeçote + Filtro de Alumínio (2,5 mm Al) em y = -0,25
+    const exitPortCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.145, 0.06, 36), M.metalDark);
+    exitPortCollar.position.set(0, -0.22, 0);
+    headAssembly.add(exitPortCollar, edges(exitPortCollar, 0x00e5ff, 0.55));
+    const filterAl = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.012, 0.34), M.aluminum);
     filterAl.position.set(0, -FILTER_LOCAL_DIST, 0);
     headAssembly.add(filterAl, edges(filterAl, 0x00e5ff, 0.85));
 
-    // Colimador Luminoso acoplado na saída inferior do Cabeçote Blindado (coordenadas locais em relação a FS)
+    // Colimador Luminoso rente à saída do Cabeçote Blindado (y = -0,23..-0,59, com Espelho a 45° e Lâmpada Lateral)
     const collimator = new THREE.Group();
     headAssembly.add(collimator);
-    const colBox = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.38, 0.62), new THREE.MeshPhysicalMaterial({ color: 0x1a2634, metalness: 0.78, roughness: 0.32, clearcoat: 0.4, transparent: true, opacity: 0.62 }));
-    colBox.position.y = -0.56; collimator.add(colBox, edges(colBox, 0x00e5ff, 0.6));
-    // Painel frontal do colimador com seletores giratórios e janela acrílica iluminada
-    const colPanel = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.22, 0.02), new THREE.MeshStandardMaterial({ color: 0x0f1822, metalness: 0.5, roughness: 0.4, emissive: 0x003848, emissiveIntensity: 0.4 }));
-    colPanel.position.set(0, -0.56, 0.315); collimator.add(colPanel);
-    for (const sx of [-0.13, 0.13]) {
-      const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.035, 32), M.metalLight);
-      knob.rotation.x = Math.PI / 2; knob.position.set(sx, -0.58, 0.335); collimator.add(knob);
+    const colBox = new THREE.Mesh(
+      new THREE.BoxGeometry(0.50, 0.36, 0.50),
+      new THREE.MeshPhysicalMaterial({ color: 0x1a2634, metalness: 0.72, roughness: 0.32, clearcoat: 0.35, transparent: true, opacity: 0.38, depthWrite: false })
+    );
+    colBox.position.y = -0.41;
+    collimator.add(colBox, edges(colBox, 0x00e5ff, 0.65));
+
+    const colPanel = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.08, 0.018), new THREE.MeshStandardMaterial({ color: 0x0f1822, metalness: 0.5, roughness: 0.4, emissive: 0x003848, emissiveIntensity: 0.4 }));
+    colPanel.position.set(0, -0.54, 0.255);
+    collimator.add(colPanel);
+    for (const sx of [-0.11, 0.11]) {
+      const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.026, 28), M.metalLight);
+      knob.rotation.x = Math.PI / 2;
+      knob.position.set(sx, -0.54, 0.27);
+      collimator.add(knob);
     }
-    // Lâmpada interna do campo luminoso do colimador
-    const colBulb = new THREE.Mesh(new THREE.SphereGeometry(0.04, 24, 24), new THREE.MeshStandardMaterial({ color: 0xfff3c4, emissive: 0xffd27d, emissiveIntensity: 0.9 }));
-    colBulb.position.set(0, -0.70, 0); collimator.add(colBulb);
-    // Lâminas de chumbo móveis (shutters jx e jz) do colimador (controladas por colX e colZ)
-    const apUp = DET_HALF * 0.48 / SID_TABLE_UNITS, apLo = DET_HALF * 0.70 / SID_TABLE_UNITS;
+
+    const lampSocket = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.04, 0.09, 24), M.metalLight);
+    lampSocket.rotation.z = Math.PI / 2;
+    lampSocket.position.set(-0.27, -0.35, 0);
+    collimator.add(lampSocket, edges(lampSocket, 0xffd27d, 0.45));
+    const colBulb = new THREE.Mesh(new THREE.SphereGeometry(0.032, 20, 20), new THREE.MeshStandardMaterial({ color: 0xfff3c4, emissive: 0xffd27d, emissiveIntensity: 1.0 }));
+    colBulb.position.set(-0.205, -0.35, 0);
+    collimator.add(colBulb);
+
+    const mirror45 = new THREE.Mesh(
+      new THREE.BoxGeometry(0.19, 0.010, 0.19),
+      new THREE.MeshPhysicalMaterial({ color: 0xdff6ff, emissive: 0x3b4824, emissiveIntensity: 0.35, metalness: 0.94, roughness: 0.08, clearcoat: 1.0, transparent: true, opacity: 0.86 })
+    );
+    mirror45.position.set(0, -0.35, 0);
+    mirror45.rotation.z = -Math.PI / 4;
+    collimator.add(mirror45, edges(mirror45, 0xffe08a, 0.85));
+
+    const rayMat = new THREE.LineBasicMaterial({ color: 0xffd97d, transparent: true, opacity: 0.85 });
+    for (const [d, dxOut] of [[-0.028, 0.04], [0, 0], [0.028, -0.04]]) {
+      const rayGeo = new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(-0.185, -0.35 + d, 0),
+        new THREE.Vector3(-d, -0.35 + d, 0),
+        new THREE.Vector3(dxOut, -0.59, 0),
+      ]);
+      collimator.add(new THREE.Line(rayGeo, rayMat));
+    }
+    const optBeamShape = new THREE.Shape();
+    optBeamShape.moveTo(-0.185, -0.322);
+    optBeamShape.lineTo(0.028, -0.322);
+    optBeamShape.lineTo(0.04, -0.59);
+    optBeamShape.lineTo(-0.04, -0.59);
+    optBeamShape.lineTo(-0.028, -0.378);
+    optBeamShape.lineTo(-0.185, -0.378);
+    optBeamShape.closePath();
+    collimator.add(new THREE.Mesh(
+      new THREE.ShapeGeometry(optBeamShape),
+      new THREE.MeshBasicMaterial({ color: 0xffd97d, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
+    ));
+
+    // Lâminas de chumbo móveis (shutters jx e jz) do colimador compacto
+    const apUp = DET_HALF * 0.45 / SID_TABLE_UNITS, apLo = DET_HALF * 0.54 / SID_TABLE_UNITS;
     const colShuttersX = [], colShuttersZ = [];
     for (const s of [-1, 1]) {
-      const jx = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.035, 0.52), M.lead);
-      jx.position.set(s * (apUp * (35 / 43) + 0.09), -0.48, 0);
+      const jx = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.026, 0.42), M.lead);
+      jx.position.set(s * (apUp * (35 / 43) + 0.075), -0.45, 0);
       jx.userData.sign = s;
       jx.add(new THREE.LineSegments(new THREE.EdgesGeometry(jx.geometry, 20), lineMat(0x00e5ff, 0.5)));
       collimator.add(jx);
       colShuttersX.push(jx);
 
-      const jz = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.035, 0.18), M.lead);
-      jz.position.set(0, -0.70, s * (apLo * (35 / 43) + 0.09));
+      const jz = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.026, 0.15), M.lead);
+      jz.position.set(0, -0.54, s * (apLo * (35 / 43) + 0.075));
       jz.userData.sign = s;
       jz.add(new THREE.LineSegments(new THREE.EdgesGeometry(jz.geometry, 20), lineMat(0x00e5ff, 0.5)));
       collimator.add(jz);
@@ -881,7 +1131,7 @@
     headAssembly.add(colSkinProjGroup);
 
     // --- LINHA TRACEJADA LASER CIANO: RAIO CENTRAL (RC) (gira e muda de alcance junto com o cabeçote) ---
-    const rcGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, -0.35, 0), new THREE.Vector3(0, -SID_TABLE_UNITS, 0)]);
+    const rcGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, -0.22, 0), new THREE.Vector3(0, -SID_TABLE_UNITS, 0)]);
     const rcLaserMat = new THREE.LineDashedMaterial({ color: 0x00f6ff, dashSize: 0.18, gapSize: 0.09, transparent: true, opacity: 0.95 });
     const rcLaserLine = new THREE.Line(rcGeo, rcLaserMat);
     rcLaserLine.computeLineDistances();
@@ -950,25 +1200,18 @@
     const vertCarriage = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.68, 0.54), M.metalLight);
     vertCarriage.position.set(STAND_X_OFFSET, 0, STAND_Z);
     standArmGroup.add(vertCarriage, edges(vertCarriage, 0x00e5ff, 0.45));
-    const teleArm = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, Math.abs(STAND_Z) - 0.48, 48), M.metalLight);
+    const teleArm = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.10, Math.abs(STAND_Z) - 0.38, 40), M.metalLight);
     teleArm.rotation.x = Math.PI / 2;
-    teleArm.position.set(STAND_X_OFFSET, 0, (STAND_Z - 0.48) / 2);
+    teleArm.position.set(STAND_X_OFFSET, 0, (STAND_Z - 0.38) / 2);
     standArmGroup.add(teleArm);
-    // Garfo / suporte Trunnion abraçando o cabeçote blindado
-    const yoke = new THREE.Mesh(new THREE.TorusGeometry(1.92 * TUBE_SCALE, 0.045, 24, 64, Math.PI * 1.15), M.metalLight);
-    yoke.rotation.y = Math.PI / 2; yoke.rotation.x = Math.PI * 0.42;
-    yoke.position.set(STAND_X_OFFSET, 0, 0);
-    standArmGroup.add(yoke);
-    // Cabos flexíveis de Alta Tensão (AT)
-    for (const [s, xBoot] of [[-1, -2.6 * TUBE_SCALE - FS_LOCAL_X * TUBE_SCALE], [1, 3.0 * TUBE_SCALE - FS_LOCAL_X * TUBE_SCALE]]) {
-      const hvCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(STAND_X_OFFSET + s * 0.18, 1.4, STAND_Z + 0.15),
-        new THREE.Vector3(xBoot * 0.7, 1.55, -0.75),
-        new THREE.Vector3(xBoot, 2.25 * TUBE_SCALE, -0.35 * TUBE_SCALE)
-      ]);
-      const hvCable = new THREE.Mesh(new THREE.TubeGeometry(hvCurve, 48, 0.032, 24, false), M.metalDark);
-      standArmGroup.add(hvCable);
-    }
+    // Suporte Trunnion traseiro acoplado ao cabeçote compacto estritamente atrás da carcaça (z <= -0,38)
+    const rearTrunnionPlate = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.07, 36), M.metalLight);
+    rearTrunnionPlate.rotation.x = Math.PI / 2;
+    rearTrunnionPlate.position.set(STAND_X_OFFSET, 0, -0.41);
+    standArmGroup.add(rearTrunnionPlate, edges(rearTrunnionPlate, 0x00e5ff, 0.45));
+    const rearYoke = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.14, 0.10), M.metalDark);
+    rearYoke.position.set(STAND_X_OFFSET, 0, -0.46);
+    standArmGroup.add(rearYoke);
 
     /* =====================================================================
        ÁREA 2 — PACIENTE HUMANO ADULTO DE ESTATURA MÉDIA (1,72 m = 8,60 unid.)
@@ -982,109 +1225,510 @@
     const bodyPostureGroup = new THREE.Group();
     patient.add(bodyPostureGroup);
 
-    // Materiais anatômicos complementares para pulmões radiolucentes, traqueia/carina, aorta, cúpulas diafragmáticas e coração
+    // Materiais anatômicos complementares (Atlas Médico 3D: pele translúcida em FrontSide + Fresnel, osso marfim suave, órgãos orgânicos)
     const lungMat = new THREE.MeshPhysicalMaterial({
-      color: 0x071522, emissive: 0x03111c, emissiveIntensity: 0.25,
-      roughness: 0.65, metalness: 0, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false
+      color: 0x091d2c, emissive: 0x03111c, emissiveIntensity: 0.22,
+      roughness: 0.58, metalness: 0.02, transparent: true, opacity: 0.54, side: THREE.DoubleSide, depthWrite: false
     });
     const heartMat = new THREE.MeshPhysicalMaterial({
-      color: 0xb83246, emissive: 0x4a0c16, emissiveIntensity: 0.34,
-      roughness: 0.45, metalness: 0.05, transparent: true, opacity: 0.62, depthWrite: false
+      color: 0xc2354a, emissive: 0x450b15, emissiveIntensity: 0.28,
+      roughness: 0.42, metalness: 0.05, transparent: true, opacity: 0.80, depthWrite: false
     });
     const aortaMat = new THREE.MeshPhysicalMaterial({
-      color: 0xd94356, emissive: 0x5c121e, emissiveIntensity: 0.35,
-      roughness: 0.38, metalness: 0.06, transparent: true, opacity: 0.66, depthWrite: false
+      color: 0xdf4b5f, emissive: 0x4d0e19, emissiveIntensity: 0.26,
+      roughness: 0.38, metalness: 0.06, transparent: true, opacity: 0.82, depthWrite: false
     });
     const tracheaMat = new THREE.MeshPhysicalMaterial({
-      color: 0x38d8ff, emissive: 0x008fb3, emissiveIntensity: 0.38,
-      roughness: 0.3, metalness: 0.1, transparent: true, opacity: 0.46, depthWrite: false
+      color: 0x38d8ff, emissive: 0x008fb3, emissiveIntensity: 0.36,
+      roughness: 0.3, metalness: 0.1, transparent: true, opacity: 0.52, depthWrite: false
     });
     const diaphragmMat = new THREE.MeshPhysicalMaterial({
-      color: 0xc26c58, emissive: 0x3d1812, emissiveIntensity: 0.25,
+      color: 0xc86d58, emissive: 0x3d1812, emissiveIntensity: 0.22,
       roughness: 0.55, metalness: 0.05, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false
     });
     const discMat = new THREE.MeshStandardMaterial({
-      color: 0x7ec8e3, roughness: 0.5, metalness: 0.1, transparent: true, opacity: 0.48
+      color: 0x7ec8e3, roughness: 0.48, metalness: 0.08, transparent: true, opacity: 0.56
+    });
+    const cartilageMat = new THREE.MeshStandardMaterial({
+      color: 0x94b8cd, roughness: 0.45, metalness: 0.04, transparent: true, opacity: 0.78
     });
 
-    // --- 1. CONTORNO DE TECIDO MOLE SEMITRANSPARENTE (1,72 m: x de -4,30 [pés] a +4,30 [crânio]) ---
+    // --- HELPERS PROCEDURAIS DE ESCULTURA ANATÔMICA (60 FPS · SEM ARQUIVOS EXTERNOS) ---
+    const catmull1D = (p0, p1, p2, p3, t) => {
+      const t2 = t * t, t3 = t2 * t;
+      return 0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (-p0 + 3 * p1 - 3 * p2 + p3) * t3);
+    };
+
+    /**
+     * Gera malha orgânica contínua elíptica achatada/assimétrica ao longo do eixo X:
+     * controlRings = [[x, yAnt, yPost, rz, zOff], ...]
+     */
+    function makeAnatomicalLoft(controlRings, segs = 28, subSteps = 2, closeCaps = true) {
+      const src = controlRings[controlRings.length - 1][0] < controlRings[0][0]
+        ? controlRings.slice().reverse()
+        : controlRings;
+      const rings = [];
+      const steps = Math.max(1, subSteps);
+      for (let i = 0; i < src.length - 1; i++) {
+        const r0 = src[Math.max(0, i - 1)];
+        const r1 = src[i];
+        const r2 = src[i + 1];
+        const r3 = src[Math.min(src.length - 1, i + 2)];
+        const kEnd = (i === src.length - 2) ? steps : steps - 1;
+        for (let k = 0; k <= kEnd; k++) {
+          const t = k / steps;
+          const x = catmull1D(r0[0], r1[0], r2[0], r3[0], t);
+          const yA = catmull1D(r0[1], r1[1], r2[1], r3[1], t);
+          const yP = catmull1D(r0[2], r1[2], r2[2], r3[2], t);
+          const rz = Math.max(0.002, catmull1D(r0[3], r1[3], r2[3], r3[3], t));
+          const zc = catmull1D(r0[4] || 0, r1[4] || 0, r2[4] || 0, r3[4] || 0, t);
+          rings.push([x, 0.5 * (yA + yP), Math.max(0.002, 0.5 * (yA - yP)), rz, zc]);
+        }
+      }
+      const R = rings.length;
+      const verts = [];
+      const indices = [];
+      for (let r = 0; r < R; r++) {
+        const [rx, yc, ry, rz, zc] = rings[r];
+        for (let j = 0; j < segs; j++) {
+          const th = (j / segs) * Math.PI * 2;
+          verts.push(rx, yc + ry * Math.cos(th), zc + rz * Math.sin(th));
+        }
+      }
+      for (let r = 0; r < R - 1; r++) {
+        for (let j = 0; j < segs; j++) {
+          const jn = (j + 1) % segs;
+          const a = r * segs + j, b = r * segs + jn;
+          const c = (r + 1) * segs + j, d = (r + 1) * segs + jn;
+          indices.push(a, b, c, b, d, c);
+        }
+      }
+      const closeStart = (closeCaps === true || closeCaps === 'both' || closeCaps === 'start');
+      const closeEnd = (closeCaps === true || closeCaps === 'both' || closeCaps === 'end');
+      if (closeStart) {
+        const cStart = verts.length / 3;
+        verts.push(rings[0][0], rings[0][1], rings[0][4]);
+        for (let j = 0; j < segs; j++) {
+          const jn = (j + 1) % segs;
+          indices.push(cStart, jn, j);
+        }
+      }
+      if (closeEnd) {
+        const cEnd = verts.length / 3;
+        verts.push(rings[R - 1][0], rings[R - 1][1], rings[R - 1][4]);
+        const off = (R - 1) * segs;
+        for (let j = 0; j < segs; j++) {
+          const jn = (j + 1) % segs;
+          indices.push(cEnd, off + j, off + jn);
+        }
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+      geo.setIndex(indices);
+      geo.computeVertexNormals();
+      return geo;
+    }
+
+    /** Torneia osso longo ao longo do eixo X (diáfise afinada + metáfises/epífises anatômicas). */
+    function makeLongBoneLathe(profileXR, segs = 18) {
+      const sorted = profileXR[profileXR.length - 1][0] < profileXR[0][0]
+        ? profileXR.slice().reverse()
+        : profileXR;
+      const pts = sorted.map(([x, r]) => new THREE.Vector2(Math.max(0.001, r), x));
+      const geo = new THREE.LatheGeometry(pts, segs);
+      geo.rotateZ(-Math.PI / 2);
+      geo.computeVertexNormals();
+      return geo;
+    }
+
+    const makeSoftMesh = (geo) => {
+      const m = new THREE.Mesh(geo, M.soft);
+      m.renderOrder = 2;
+      return m;
+    };
+    const makeOrganMesh = (geo, mat) => {
+      const m = new THREE.Mesh(geo, mat);
+      m.renderOrder = 1;
+      return m;
+    };
+    const makeBoneMesh = (geo, mat = M.bone) => {
+      const m = new THREE.Mesh(geo, mat);
+      m.renderOrder = 0;
+      return m;
+    };
+
+    // --- 1. SILHUETA CORPORAL ORGÂNICA CONTÍNUA (1,72 m: x de -4,30 [sola] a +4,28 [coroa]) ---
     const softBodyGroup = new THREE.Group();
     bodyPostureGroup.add(softBodyGroup);
+    // Pivô da cabeça posicionado exatamente na articulação atlanto-occipital (topo de C1: x = 3,520, y = -0,055)
     const headCervicalGroup = new THREE.Group();
-    headCervicalGroup.position.set(3.22, -0.02, 0);
+    headCervicalGroup.position.set(3.520, -0.055, 0);
     bodyPostureGroup.add(headCervicalGroup);
-    // Cabeça e pescoço (tecido mole + perfil nasal anterior para indicar claramente frente/costas em PA)
-    const headSoft = new THREE.Mesh(new THREE.SphereGeometry(0.47, 36, 28), M.soft);
-    headSoft.scale.set(1.16, 0.94, 0.88);
-    headSoft.position.set(0.58, 0.04, 0);
-    const noseSoft = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.22, 16), M.soft);
-    noseSoft.position.set(0.52, 0.52, 0); // ponta do nariz apontando para +y (anterior → Bucky Mural em PA)
-    const neckSoft = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.30, 0.58, 32), M.soft);
-    neckSoft.rotation.z = Math.PI / 2;
-    neckSoft.position.set(3.12, -0.02, 0);
-    // Tronco (tórax, abdome e pelve: x = -0,36 a +2,86)
-    const torsoSoft = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.68, 3.22, 40, 1, false), M.soft);
-    torsoSoft.rotation.z = Math.PI / 2;
-    torsoSoft.scale.set(1, 0.58, 1.04);
-    torsoSoft.position.set(1.25, 0.0, 0);
-    // Membros inferiores (coxas, joelhos, pernas e pés: x = -4,30 a -0,20)
-    for (const s of [-1, 1]) {
-      const thighSoft = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.33, 2.02, 32), M.soft);
-      thighSoft.rotation.z = Math.PI / 2;
-      thighSoft.scale.set(1, 0.88, 0.95);
-      thighSoft.position.set(-1.20, -0.01, s * 0.32);
-      const legSoft = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.23, 1.88, 28), M.soft);
-      legSoft.rotation.z = Math.PI / 2;
-      legSoft.scale.set(1, 0.88, 0.92);
-      legSoft.position.set(-3.12, -0.02, s * 0.32);
-      const footSoft = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.46, 0.22), M.soft);
-      footSoft.position.set(-4.18, 0.08, s * 0.32);
-      softBodyGroup.add(thighSoft, legSoft, footSoft);
-    }
-    softBodyGroup.add(neckSoft, torsoSoft);
-    headCervicalGroup.add(headSoft, noseSoft);
 
-    // --- 2. ESQUELETO ANATÔMICO INTERNO DETALHADO POR REGIÕES (M.bone) ---
+    // 1A. Tronco contínuo (pélvis arredondada -> quadril -> cintura -> tórax -> ombros -> base do pescoço sem tampa superior)
+    const torsoGeo = makeAnatomicalLoft([
+      [-0.45,  0.07, -0.11, 0.14], // fundo pélvico/perineal arredondado
+      [-0.36,  0.22, -0.32, 0.50], // prega infraglútea
+      [-0.12,  0.33, -0.44, 0.72], // proeminência glútea / quadril trocantérico
+      [ 0.28,  0.35, -0.39, 0.70], // cristas ilíacas
+      [ 0.86,  0.34, -0.32, 0.56], // cintura afilada com lordose lombar posterior
+      [ 1.44,  0.39, -0.38, 0.67], // transição toracolombar / rebordo costal
+      [ 2.08,  0.44, -0.438, 0.78], // tórax médio / peitoral & superfície dorsal em T7
+      [ 2.50,  0.42, -0.425, 0.84], // tórax superior & largura escapular
+      [ 2.74,  0.30, -0.34, 0.68], // rampa inclinada do trapézio e ombros
+      [ 2.94,  0.21, -0.24, 0.30], // base suave do pescoço
+      [ 3.12,  0.184, -0.205, 0.214], // encontro contínuo com a malha do pescoço (sem degrau/tampa horizontal)
+    ], 28, 2, 'start');
+    softBodyGroup.add(makeSoftMesh(torsoGeo));
+
+    // 1B. Cabeça e Pescoço Contínuos (anel inferior em x_local = -0.400 coincide exatamente com x_world = 3.12 do tronco, sem tampa inferior)
+    const headSoftGeo = makeAnatomicalLoft([
+      [-0.400, 0.239, -0.150, 0.214], // emenda contínua sem degrau com o topo do tronco (x_world = 3.12)
+      [-0.250, 0.240, -0.160, 0.218], // pescoço médio (contorno esternocleidomastoideo)
+      [-0.120, 0.380, -0.195, 0.245], // mento / queixo arredondado proporcional
+      [ 0.040, 0.410, -0.295, 0.305], // face inferior / região occipital baixa
+      [ 0.220, 0.420, -0.355, 0.340], // maçãs do rosto / têmporas
+      [ 0.380, 0.435, -0.375, 0.345], // fronte / supercílio suave
+      [ 0.550, 0.365, -0.335, 0.325], // região frontal / abóbada parietal
+      [ 0.680, 0.205, -0.185, 0.220], // cúpula superior
+      [ 0.750, 0.065, -0.005, 0.060], // coroa craniana fechada
+    ], 32, 2, 'end');
+    // Esculpe suavemente o perfil nasal integrado diretamente na malha da face (+Y, sem peça separada)
+    {
+      const hPos = headSoftGeo.attributes.position;
+      for (let i = 0; i < hPos.count; i++) {
+        const hx = hPos.getX(i), hy = hPos.getY(i), hz = hPos.getZ(i);
+        if (hy > 0.295 && hx > 0.04 && hx < 0.35 && Math.abs(hz) < 0.09) {
+          const tNoseX = clamp(1 - Math.abs(hx - 0.15) / 0.15, 0, 1);
+          const tNoseZ = Math.cos(clamp(Math.abs(hz) / 0.09, 0, 1) * Math.PI * 0.5);
+          const bridgeBias = hx > 0.15 ? 0.68 * clamp(1 - (hx - 0.15) / 0.20, 0, 1) : 1.0;
+          const noseBump = 0.095 * Math.pow(tNoseX, 0.75) * Math.pow(tNoseZ, 1.4) * Math.max(0.45, bridgeBias);
+          hPos.setY(i, hy + noseBump);
+        }
+      }
+      headSoftGeo.computeVertexNormals();
+    }
+    const earShape = new THREE.Shape();
+    earShape.moveTo(-0.068, -0.015);
+    earShape.bezierCurveTo(-0.08, 0.045, 0.08, 0.052, 0.075, -0.008);
+    earShape.bezierCurveTo(0.07, -0.055, -0.052, -0.055, -0.068, -0.015);
+    earShape.closePath();
+    const earGeo = new THREE.ExtrudeGeometry(earShape, { depth: 0.018, bevelEnabled: true, bevelThickness: 0.011, bevelSize: 0.010, bevelSegments: 2 });
+    earGeo.center();
+    headCervicalGroup.add(makeSoftMesh(headSoftGeo));
+    for (const s of [-1, 1]) {
+      const ear = makeSoftMesh(earGeo);
+      ear.position.set(0.20, 0.015, s * 0.342);
+      ear.rotation.set(s * 0.12, 0, -0.10);
+      headCervicalGroup.add(ear);
+    }
+
+    // 1C. Pernas contínuas (Quadril -> Coxa -> Joelho/Patela -> Panturrilha/Gastrocnêmio -> Tornozelo) e Pés Esculpidos Contínuos
+    function makeFootSoftGeo(s) {
+      // Loft ao longo do eixo +Y (calcanhar posterior y = -0.175 até ponta dos pododáctilos y = +0.435)
+      // Anéis: [y, xTop, xBot, rz, zOff] (x = altura acima da plataforma -4.30; medial = -s*Z)
+      const src = [
+        [-0.175, 0.115, 0.035, 0.045,  s * 0.006], // face posterior arredondada do calcanhar
+        [-0.120, 0.170, 0.002, 0.078,  s * 0.005], // calcanhar / tendão calcâneo
+        [ 0.000, 0.245, 0.000, 0.094,  0.000],     // tornozelo e calcâneo plantar
+        [ 0.105, 0.215, 0.018, 0.098, -s * 0.006], // dorso do pé + curvatura do arco plantar medial
+        [ 0.215, 0.155, 0.008, 0.105, -s * 0.008], // mediopé alargando rumo ao antepé
+        [ 0.315, 0.115, 0.000, 0.110, -s * 0.008], // cabeças metatarsais (bola do pé)
+        [ 0.385, 0.095, 0.004, 0.095, -s * 0.016], // região proximal dos artelhos (mais longa medialmente no hálux)
+        [ 0.435, 0.068, 0.014, 0.056, -s * 0.026], // ponta anterior dos pododáctilos
+      ];
+      const rings = [];
+      const steps = 2;
+      for (let i = 0; i < src.length - 1; i++) {
+        const r0 = src[Math.max(0, i - 1)], r1 = src[i], r2 = src[i + 1], r3 = src[Math.min(src.length - 1, i + 2)];
+        const kEnd = (i === src.length - 2) ? steps : steps - 1;
+        for (let k = 0; k <= kEnd; k++) {
+          const t = k / steps;
+          const ry = catmull1D(r0[0], r1[0], r2[0], r3[0], t);
+          const xT = catmull1D(r0[1], r1[1], r2[1], r3[1], t);
+          const xB = catmull1D(r0[2], r1[2], r2[2], r3[2], t);
+          const rz = Math.max(0.004, catmull1D(r0[3], r1[3], r2[3], r3[3], t));
+          const zc = catmull1D(r0[4], r1[4], r2[4], r3[4], t);
+          rings.push([ry, 0.5 * (xT + xB), Math.max(0.004, 0.5 * (xT - xB)), rz, zc]);
+        }
+      }
+      const R = rings.length, segs = 22, verts = [], indices = [];
+      for (let r = 0; r < R; r++) {
+        const [yr, xc, rx, rz, zc] = rings[r];
+        for (let j = 0; j < segs; j++) {
+          const th = (j / segs) * Math.PI * 2;
+          verts.push(xc + rx * Math.cos(th), yr, zc + rz * Math.sin(th));
+        }
+      }
+      // Winding T_y x T_theta para normais apontando para fora em FrontSide
+      for (let r = 0; r < R - 1; r++) {
+        for (let j = 0; j < segs; j++) {
+          const jn = (j + 1) % segs;
+          const a = r * segs + j, b = r * segs + jn;
+          const c = (r + 1) * segs + j, d = (r + 1) * segs + jn;
+          indices.push(a, c, b, b, c, d);
+        }
+      }
+      const cStart = R * segs;
+      verts.push(rings[0][1], rings[0][0], rings[0][4]);
+      for (let j = 0; j < segs; j++) indices.push(cStart, j, (j + 1) % segs);
+      const cEnd = cStart + 1;
+      verts.push(rings[R - 1][1], rings[R - 1][0], rings[R - 1][4]);
+      const off = (R - 1) * segs;
+      for (let j = 0; j < segs; j++) indices.push(cEnd, off + ((j + 1) % segs), off + j);
+
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+      g.setIndex(indices);
+      g.computeVertexNormals();
+      return g;
+    }
+
+    for (const s of [-1, 1]) {
+      const zLeg = s * 0.32;
+      const legFullSoftGeo = makeAnatomicalLoft([
+        [-4.10,  0.115, -0.12,  0.11,  zLeg],            // colar do tornozelo unindo ao dorso do pé
+        [-3.95,  0.118, -0.122, 0.115, zLeg],            // pinça maleolar
+        [-3.68,  0.145, -0.145, 0.135, zLeg],            // canela distal / tendão de Aquiles
+        [-2.74,  0.175, -0.245, 0.205, zLeg],            // curva muscular do gastrocnêmio (panturrilha)
+        [-2.08,  0.225, -0.185, 0.195, zLeg],            // joelho com contorno anterior de patela
+        [-1.42,  0.265, -0.255, 0.245, zLeg],            // coxa média-distal
+        [-0.72,  0.305, -0.315, 0.30,  zLeg],            // coxa proximal (quadríceps/isquiotibiais)
+        [-0.14,  0.295, -0.34,  0.31,  zLeg - s * 0.02], // encaixe contínuo dentro do quadril/pélvis
+      ], 22, 2, true);
+      const footMesh = makeSoftMesh(makeFootSoftGeo(s));
+      footMesh.position.set(-4.30, 0.0, zLeg);
+      softBodyGroup.add(makeSoftMesh(legFullSoftGeo), footMesh);
+    }
+
+    // --- 2. ESQUELETO ANATÔMICO INTERNO COM FIDELIDADE DE ATLAS MÉDICO (M.bone) ---
     const skeletonGroup = new THREE.Group();
     bodyPostureGroup.add(skeletonGroup);
 
-    // (A) CRÂNIO E COLUNA CERVICAL (x = +2,85 a +4,26)
-    const craniumVault = new THREE.Mesh(new THREE.SphereGeometry(0.39, 36, 28), M.bone);
-    craniumVault.scale.set(1.14, 0.90, 0.84);
-    craniumVault.position.set(0.64, 0.06, 0);
-    const facialBones = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.28, 0.42), M.bone);
-    facialBones.position.set(0.30, 0.13, 0);
-    const mandible = new THREE.Mesh(new THREE.TorusGeometry(0.20, 0.048, 16, 32, Math.PI), M.bone);
-    mandible.rotation.set(0, Math.PI / 2, -0.25);
-    mandible.position.set(0.16, 0.08, 0);
-    headCervicalGroup.add(craniumVault, facialBones, mandible);
+    // (A) CRÂNIO ANATÔMICO MINIMALISTA E LIMPO (coerente com vértebras e costelas, sem deformações de vértices nem dentes individuais)
+    const cavityMat = new THREE.MeshStandardMaterial({ color: 0x131c26, roughness: 0.95, metalness: 0.0 });
+
+    // 1. Calota craniana suave apoiada diretamente sobre C1 (Atlas, x_local = 0 em headCervicalGroup — sem cone invertido nem vão)
+    const skullVaultGeo = new THREE.SphereGeometry(1, 36, 28);
+    const craniumVault = makeBoneMesh(skullVaultGeo);
+    craniumVault.scale.set(0.345, 0.322, 0.268);
+    craniumVault.position.set(0.340, 0.017, 0);
+    craniumVault.rotation.z = -0.07; // inclinação craniana natural marcando suavemente o occipital posterior
+    headCervicalGroup.add(craniumVault);
+
+    // 2. Bloco maxilar/facial compacto e suavemente afunilado abaixo da testa (malha loft limpa, sem vincos)
+    const maxillaGeo = makeAnatomicalLoft([
+      [-0.040, 0.289,  0.083, 0.104], // base maxilar arredondada encostada suavemente na mandíbula
+      [ 0.025, 0.301,  0.057, 0.126], // região subnasal / maxila inferior
+      [ 0.115, 0.310,  0.030, 0.156], // terço médio da face / maçãs do rosto
+      [ 0.205, 0.317,  0.010, 0.174], // região orbital integrada ao zigoma
+      [ 0.290, 0.301, -0.005, 0.160], // transição frontal fundida suavemente dentro da calota
+    ], 30, 2, true);
+    const maxillaMesh = makeBoneMesh(maxillaGeo);
+    headCervicalGroup.add(maxillaMesh);
+
+    // 3. Dois arcos zigomáticos suaves (embutidos nas extremidades), órbitas elípticas rentes e borda supraorbital discreta
+    const orbitGeo = new THREE.SphereGeometry(1, 24, 18);
     for (const s of [-1, 1]) {
-      const orbit = new THREE.Mesh(new THREE.SphereGeometry(0.068, 18, 16), lungMat);
-      orbit.position.set(0.40, 0.24, s * 0.12);
-      headCervicalGroup.add(orbit);
-    }
-    for (let i = 0; i < 7; i++) {
-      const vx = 3.34 - i * 0.075;
-      const vBody = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.085, 0.052, 24), M.bone);
-      vBody.rotation.z = Math.PI / 2;
-      vBody.position.set(vx, -0.06, 0);
-      const spinous = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.09, 0.035), M.bone);
-      spinous.position.set(vx, -0.14, 0);
-      skeletonGroup.add(vBody, spinous);
+      // Arco zigomático com ambas as pontas embutidas no osso malar e na parede temporal (zero pontas soltas)
+      const zygArchCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0.155, 0.245, s * 0.105),
+        new THREE.Vector3(0.158, 0.190, s * 0.176),
+        new THREE.Vector3(0.168, 0.117, s * 0.186),
+        new THREE.Vector3(0.202, 0.047, s * 0.142),
+      ]);
+      const zygArch = makeBoneMesh(new THREE.TubeGeometry(zygArchCurve, 16, 0.010, 10, false));
+
+      // Cavidade orbital elíptica escura fosca encaixada rente à face (levemente inclinada para fora)
+      const orbSocket = new THREE.Mesh(orbitGeo, cavityMat);
+      orbSocket.scale.set(0.042, 0.010, 0.053);
+      orbSocket.position.set(0.212, 0.297, s * 0.084);
+      orbSocket.rotation.order = 'YXZ';
+      orbSocket.rotation.y = -s * 0.26;
+      orbSocket.rotation.x = s * 0.13;
+      orbSocket.rotation.z = -0.05;
+
+      // Borda supraorbital discreta embutida acima dos olhos
+      const browCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0.248, 0.305, s * 0.026),
+        new THREE.Vector3(0.258, 0.310, s * 0.084),
+        new THREE.Vector3(0.236, 0.279, s * 0.138),
+      ]);
+      const supraOrbitalRim = makeBoneMesh(new THREE.TubeGeometry(browCurve, 12, 0.0095, 8, false));
+
+      headCervicalGroup.add(zygArch, orbSocket, supraOrbitalRim);
     }
 
-    // (B) TÓRAX DETALHADO: T1–T12 (com alvo em T7), Esterno, Clavículas, Escápulas móveis, Costelas, Traqueia/Carina, Pulmões, Coração, Arco Aórtico e Diafragma
+    // Cavidade nasal piriforme (pera / triângulo invertido suave) encaixada rente à face em material escuro fosco
+    {
+      const noseShape = new THREE.Shape();
+      noseShape.moveTo(0, 0.038); // ápice superior arredondado
+      noseShape.bezierCurveTo( 0.012,  0.032,  0.025, -0.008,  0.024, -0.026);
+      noseShape.bezierCurveTo( 0.022, -0.037,  0.007, -0.037,  0.000, -0.030);
+      noseShape.bezierCurveTo(-0.007, -0.037, -0.022, -0.037, -0.024, -0.026);
+      noseShape.bezierCurveTo(-0.025, -0.008, -0.012,  0.032,  0.000,  0.038);
+      const rawNoseGeo = new THREE.ExtrudeGeometry(noseShape, {
+        depth: 0.014, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.0025, bevelSegments: 2, curveSegments: 14
+      });
+      // Permutação cíclica par (sx, sy, sz) -> (vx = sy, vy = sz, vz = sx) preservando normais externas
+      const np = rawNoseGeo.attributes.position;
+      for (let i = 0; i < np.count; i++) {
+        const sx = np.getX(i), sy = np.getY(i), sz = np.getZ(i) - 0.007;
+        np.setXYZ(i, sy, sz, sx);
+      }
+      rawNoseGeo.computeVertexNormals();
+      const nasalCavity = new THREE.Mesh(rawNoseGeo, cavityMat);
+      nasalCavity.position.set(0.114, 0.303, 0);
+      nasalCavity.rotation.z = -0.06;
+      headCervicalGroup.add(nasalCavity);
+    }
+
+    // 4. Mandíbula sólida e limpa em 'U' (peça única sem dentes: corpo/mento arredondado + ramos curtos até a ATM)
+    function makeCleanMandibleGeo() {
+      // Estações [x, y, z, halfHeight, halfThick] da ATM direita -> gônio -> corpo -> mento -> corpo -> gônio -> ATM esquerda
+      const stations = [
+        [ 0.168, 0.073, -0.152, 0.006, 0.006], // topo condilar direito embutido na região temporal (ATM)
+        [ 0.135, 0.083, -0.158, 0.020, 0.011], // ramo superior direito junto à base craniana
+        [ 0.040, 0.103, -0.148, 0.026, 0.012], // ramo lateral curto
+        [-0.052, 0.137, -0.128, 0.031, 0.014], // curva suave do ângulo mandibular
+        [-0.066, 0.219, -0.084, 0.034, 0.015], // corpo horizontal direito levemente encostado na maxila
+        [-0.070, 0.279,  0.000, 0.035, 0.016], // mento / queixo arredondado proporcional
+        [-0.066, 0.219,  0.084, 0.034, 0.015], // corpo horizontal esquerdo
+        [-0.052, 0.137,  0.128, 0.031, 0.014], // ângulo mandibular esquerdo
+        [ 0.040, 0.103,  0.148, 0.026, 0.012], // ramo lateral esquerdo
+        [ 0.135, 0.083,  0.158, 0.020, 0.011], // ramo superior esquerdo
+        [ 0.168, 0.073,  0.152, 0.006, 0.006], // topo condilar esquerdo embutido na região temporal (ATM)
+      ];
+      const NU = 52, NTH = 16;
+      const sample = (tNorm) => {
+        const f = clamp(tNorm, 0, 1) * (stations.length - 1);
+        const idx = Math.min(stations.length - 2, Math.floor(f));
+        const lt = f - idx;
+        const s0 = stations[Math.max(0, idx - 1)];
+        const s1 = stations[idx];
+        const s2 = stations[idx + 1];
+        const s3 = stations[Math.min(stations.length - 1, idx + 2)];
+        return [
+          catmull1D(s0[0], s1[0], s2[0], s3[0], lt),
+          catmull1D(s0[1], s1[1], s2[1], s3[1], lt),
+          catmull1D(s0[2], s1[2], s2[2], s3[2], lt),
+          Math.max(0.002, catmull1D(s0[3], s1[3], s2[3], s3[3], lt)),
+          Math.max(0.002, catmull1D(s0[4], s1[4], s2[4], s3[4], lt)),
+        ];
+      };
+
+      const verts = [], indices = [];
+      const vT = new THREE.Vector3(), vR = new THREE.Vector3(), vN = new THREE.Vector3(), vU = new THREE.Vector3();
+      for (let i = 0; i <= NU; i++) {
+        const t = i / NU;
+        const cur = sample(t);
+        const prv = sample(Math.max(0, t - 0.015));
+        const nxt = sample(Math.min(1, t + 0.015));
+        vT.set(nxt[0] - prv[0], nxt[1] - prv[1], nxt[2] - prv[2]).normalize();
+        // Normal externa radial sem torção ao longo de todo o arco em 'U' e ramos
+        vR.set(0, cur[1] - 0.065, cur[2]);
+        vN.copy(vR).addScaledVector(vT, -vR.dot(vT));
+        if (vN.lengthSq() < 1e-8) vN.set(0, 1, 0);
+        else vN.normalize();
+        vU.crossVectors(vN, vT).normalize();
+
+        const pinch = (i === 0 || i === NU) ? 0.15 : 1.0;
+        const hh = cur[3] * pinch, ht = cur[4] * pinch;
+        for (let j = 0; j < NTH; j++) {
+          const th = (j / NTH) * Math.PI * 2;
+          const c = Math.cos(th), sn = Math.sin(th);
+          verts.push(
+            cur[0] + vU.x * (c * hh) + vN.x * (sn * ht),
+            cur[1] + vU.y * (c * hh) + vN.y * (sn * ht),
+            cur[2] + vU.z * (c * hh) + vN.z * (sn * ht)
+          );
+        }
+      }
+      for (let i = 0; i < NU; i++) {
+        for (let j = 0; j < NTH; j++) {
+          const jn = (j + 1) % NTH;
+          const a = i * NTH + j, b = i * NTH + jn;
+          const c = (i + 1) * NTH + j, d = (i + 1) * NTH + jn;
+          indices.push(a, b, c, b, d, c);
+        }
+      }
+      const capR = (NU + 1) * NTH;
+      const stStart = stations[0], stEnd = stations[stations.length - 1];
+      verts.push(stStart[0], stStart[1], stStart[2]);
+      for (let j = 0; j < NTH; j++) indices.push(capR, (j + 1) % NTH, j);
+      const capL = capR + 1;
+      const offL = NU * NTH;
+      verts.push(stEnd[0], stEnd[1], stEnd[2]);
+      for (let j = 0; j < NTH; j++) indices.push(capL, offL + j, offL + ((j + 1) % NTH));
+
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+      g.setIndex(indices);
+      g.computeVertexNormals();
+      return g;
+    }
+    const mandibleMesh = makeBoneMesh(makeCleanMandibleGeo());
+    headCervicalGroup.add(mandibleMesh);
+
+    // Linha sutil de oclusão (friso fino e escuro entre maxila e mandíbula fechadas, sem dentes)
+    const occlusalSeamCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-0.034, 0.203, -0.092),
+      new THREE.Vector3(-0.037, 0.263, -0.052),
+      new THREE.Vector3(-0.038, 0.293,  0.000),
+      new THREE.Vector3(-0.037, 0.263,  0.052),
+      new THREE.Vector3(-0.034, 0.203,  0.092),
+    ]);
+    const occlusalSeam = new THREE.Mesh(new THREE.TubeGeometry(occlusalSeamCurve, 20, 0.0042, 8, false), cavityMat);
+    headCervicalGroup.add(occlusalSeam);
+
+    // Geometria compartilhada de corpo vertebral em ampulheta (placas terminais largas + cintura côncava)
+    const vertBodyGeo = makeLongBoneLathe([
+      [-0.50, 0.02], [-0.48, 1.02], [-0.22, 0.90], [0.0, 0.85], [0.22, 0.90], [0.48, 1.02], [0.50, 0.02]
+    ], 18);
+    const spinousConeGeo = new THREE.ConeGeometry(0.028, 0.11, 10);
+    spinousConeGeo.rotateZ(Math.PI * 0.62); // aponta posteriormente e ligeiramente caudal
+    const transvRodGeo = new THREE.CylinderGeometry(0.022, 0.026, 0.32, 10);
+    transvRodGeo.rotateX(Math.PI / 2);
+
+    // Coluna Cervical C1–C7 articulada continuamente de T1 (2,78) até a base occipital do crânio (C1 em 3,495, sem vão)
+    const cervicalVerts = [];
+    for (let i = 0; i < 7; i++) {
+      const vx = 3.495 - i * 0.101; // i=0: C1 (Atlas, topo em 3,525 na base do crânio) ... i=6: C7 (2,889 sobre T1)
+      const yLord = -0.055 - 0.032 * (i / 6) + 0.024 * Math.sin((i / 6) * Math.PI);
+      const cGrp = new THREE.Group();
+      cGrp.position.set(vx, yLord, 0);
+      cGrp.userData = { baseX: vx, baseY: yLord };
+      const vBody = makeBoneMesh(vertBodyGeo);
+      vBody.scale.set(0.068, i === 0 ? 0.092 : 0.084, i === 0 ? 0.108 : 0.096);
+      const disc = makeBoneMesh(new THREE.CylinderGeometry(0.078, 0.078, 0.024, 16), discMat);
+      disc.rotation.z = Math.PI / 2;
+      disc.position.set(-0.048, 0, 0);
+      const spinous = makeBoneMesh(spinousConeGeo);
+      spinous.scale.set(0.75, 0.85, 0.75);
+      spinous.position.set(-0.015, -0.105, 0);
+      cGrp.add(vBody, disc, spinous);
+      skeletonGroup.add(cGrp);
+      cervicalVerts.push(cGrp);
+    }
+
+    // (B) TÓRAX DETALHADO: T1–T12 (T7 exatamente em y = -0,14), Esterno esculpido, 10 Costelas contínuas + Cartilagem Costal, Pulmões Lobados, Coração Orgânico e Arco Aórtico
     for (let i = 0; i < 12; i++) {
       const vx = 2.78 - i * 0.112;
-      const vBody = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.11, 0.078, 24), M.bone);
-      vBody.rotation.z = Math.PI / 2;
-      vBody.position.set(vx, -0.14, 0);
-      const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.10, 0.026, 20), discMat);
+      const tNorm = i / 11;
+      const yKyph = -0.10 - 0.042 * Math.sin(tNorm * Math.PI); // em T7 (i=6), yKyph ≈ -0.14
+      const vBody = makeBoneMesh(vertBodyGeo);
+      const rScale = 0.098 + 0.024 * tNorm;
+      vBody.scale.set(0.084, rScale, rScale * 1.08);
+      vBody.position.set(vx, yKyph, 0);
+      const disc = makeBoneMesh(new THREE.CylinderGeometry(rScale * 0.96, rScale * 0.96, 0.026, 16), discMat);
       disc.rotation.z = Math.PI / 2;
-      disc.position.set(vx - 0.055, -0.14, 0);
-      const transv = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.035, 0.30), M.bone);
-      transv.position.set(vx, -0.16, 0);
-      skeletonGroup.add(vBody, disc, transv);
+      disc.position.set(vx - 0.056, yKyph, 0);
+      const transv = makeBoneMesh(transvRodGeo);
+      transv.scale.set(0.95, 1.0, 0.96);
+      transv.position.set(vx, yKyph - 0.02, 0);
+      const spinous = makeBoneMesh(spinousConeGeo);
+      spinous.position.set(vx - 0.025, yKyph - 0.125, 0);
+      skeletonGroup.add(vBody, disc, transv, spinous);
     }
     // Marcador luminoso sutil em T7 (x = 2.15) indicando o alvo do Raio Central (RC) no Tórax PA e Perfil
     const t7TargetRing = new THREE.Mesh(
@@ -1095,18 +1739,69 @@
     t7TargetRing.position.set(2.15, -0.14, 0);
     skeletonGroup.add(t7TargetRing);
 
-    // Esterno (manúbrio + corpo esternal + processo xifoide)
-    const sternum = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.045, 0.13), M.bone);
-    sternum.position.set(2.22, 0.25, 0);
+    // Esterno esculpido em 3 partes (Manúbrio com incisura jugular + Corpo esternal + Processo xifoide)
+    const sternumShape = new THREE.Shape();
+    sternumShape.moveTo(-0.045,  0.40);
+    sternumShape.quadraticCurveTo(0.0, 0.37, 0.045, 0.40); // incisura jugular
+    sternumShape.lineTo(0.115,  0.37); // ângulos claviculares do manúbrio
+    sternumShape.lineTo(0.092,  0.26);
+    sternumShape.lineTo(0.058,  0.19); // ângulo esternal (de Louis)
+    sternumShape.lineTo(0.074, -0.06); // corpo do esterno
+    sternumShape.lineTo(0.056, -0.24);
+    sternumShape.lineTo(0.024, -0.34); // processo xifoide
+    sternumShape.lineTo(0.00,  -0.44);
+    sternumShape.lineTo(-0.024, -0.34);
+    sternumShape.lineTo(-0.056, -0.24);
+    sternumShape.lineTo(-0.074, -0.06);
+    sternumShape.lineTo(-0.058,  0.19);
+    sternumShape.lineTo(-0.092,  0.26);
+    sternumShape.lineTo(-0.115,  0.37);
+    sternumShape.closePath();
+    const sternumGeo = new THREE.ExtrudeGeometry(sternumShape, {
+      depth: 0.028, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.010, bevelSegments: 2
+    });
+    sternumGeo.translate(0, 0, -0.014);
+    sternumGeo.rotateX(Math.PI / 2);
+    sternumGeo.rotateY(Math.PI / 2);
+    sternumGeo.computeVertexNormals();
+    const sternum = makeBoneMesh(sternumGeo);
+    sternum.position.set(2.26, 0.255, 0);
     skeletonGroup.add(sternum);
 
+    // 10 Pares de Arcos Costais Contínuos (Osso Posterior/Lateral + Cartilagem Costal Anterior ao Esterno)
+    for (let i = 0; i < 10; i++) {
+      const vxPost = 2.74 - i * 0.112;
+      const vxAnt = vxPost - 0.12 - i * 0.014;
+      const vxMid = 0.5 * (vxPost + vxAnt);
+      const rWidthZ = 0.38 + 0.25 * Math.sin((i / 9) * Math.PI * 0.86);
+      const sternY = i < 7 ? 0.25 : 0.22;
+      const sternX = i < 7 ? clamp(vxAnt + 0.03, 1.94, 2.66) : 2.00;
+      const sternZ = i < 7 ? 0.068 : 0.165;
+      for (const s of [-1, 1]) {
+        const ribBoneCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(vxPost, -0.135, s * 0.08),
+          new THREE.Vector3(vxPost - 0.015, -0.205, s * (rWidthZ * 0.62)),
+          new THREE.Vector3(vxMid, 0.02, s * rWidthZ),
+          new THREE.Vector3(vxAnt, 0.205, s * (rWidthZ * 0.56)),
+        ]);
+        const ribMesh = makeBoneMesh(new THREE.TubeGeometry(ribBoneCurve, 18, 0.020, 8, false));
+        const cartCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(vxAnt, 0.205, s * (rWidthZ * 0.56)),
+          new THREE.Vector3(0.5 * (vxAnt + sternX), 0.245, s * (0.5 * (rWidthZ * 0.56 + sternZ))),
+          new THREE.Vector3(sternX, sternY, s * sternZ),
+        ]);
+        const cartMesh = makeBoneMesh(new THREE.TubeGeometry(cartCurve, 8, 0.018, 8, false), cartilageMat);
+        skeletonGroup.add(ribMesh, cartMesh);
+      }
+    }
+
     // Traqueia, Carina e Bifurcação dos Brônquios Principais (tubos translúcidos ciano no centro torácico)
-    const tracheaTube = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.84, 24), tracheaMat);
+    const tracheaTube = makeOrganMesh(new THREE.CylinderGeometry(0.042, 0.042, 0.84, 20), tracheaMat);
     tracheaTube.rotation.z = Math.PI / 2;
     tracheaTube.position.set(2.70, 0.02, 0);
     skeletonGroup.add(tracheaTube);
     for (let r = 0; r < 8; r++) {
-      const trRing = new THREE.Mesh(new THREE.TorusGeometry(0.044, 0.0045, 8, 24), tracheaMat);
+      const trRing = makeOrganMesh(new THREE.TorusGeometry(0.044, 0.0045, 8, 20), tracheaMat);
       trRing.rotation.y = Math.PI / 2;
       trRing.position.set(3.04 - r * 0.095, 0.02, 0);
       skeletonGroup.add(trRing);
@@ -1122,43 +1817,169 @@
       new THREE.Vector3(2.10, -0.01, 0.28),
     ]);
     skeletonGroup.add(
-      new THREE.Mesh(new THREE.TubeGeometry(rightBronchCurve, 18, 0.028, 16, false), tracheaMat),
-      new THREE.Mesh(new THREE.TubeGeometry(leftBronchCurve, 18, 0.026, 16, false), tracheaMat)
+      makeOrganMesh(new THREE.TubeGeometry(rightBronchCurve, 14, 0.028, 12, false), tracheaMat),
+      makeOrganMesh(new THREE.TubeGeometry(leftBronchCurve, 14, 0.026, 12, false), tracheaMat)
     );
 
-    // Arco Aórtico e Aorta Torácica Descendente emergindo da base cardíaca (lado esquerdo +z)
+    // Pulmões Lobados Esculpidos (ápice arredondado, base côncava diafragmática, fissura oblíqua e incisura cardíaca no esquerdo s === +1)
+    function makeLungGeo(isLeft) {
+      const g = new THREE.SphereGeometry(0.42, 26, 20);
+      const pos = g.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        let vx = pos.getX(i), vy = pos.getY(i), vz = pos.getZ(i);
+        const tApex = clamp((vx + 0.42) / 0.84, 0, 1);
+        const taper = 1.08 - 0.56 * Math.pow(tApex, 1.85);
+        vy *= 0.50 * taper;
+        vz *= 0.62 * taper;
+        // Base côncava adaptada à cúpula diafragmática
+        const rBase = Math.hypot(vy / 0.22, vz / 0.26);
+        const baseLift = 0.08 * Math.pow(clamp((0.28 - tApex) / 0.28, 0, 1), 1.4) * Math.max(0, 1 - rBase * rBase * 0.7);
+        vx += baseLift;
+        // Achata levemente a face mediastinal voltada à linha média
+        const midSign = isLeft ? -1 : 1;
+        if (vz * midSign > 0.02) vz *= 0.72;
+        // Incisura cardíaca pronunciada no pulmão esquerdo (+Z, face anteromedial inferior)
+        if (isLeft && vz < 0.04 && vx < 0.14 && vy > -0.08) {
+          const dHeart = Math.hypot((vx + 0.14) / 0.26, (vz + 0.18) / 0.22);
+          const notch = Math.max(0, 1 - dHeart) * 0.14;
+          vz += notch;
+          vy -= notch * 0.35;
+        }
+        // Fissura oblíqua sutil dividindo os lobos
+        const fissure = 0.016 * Math.exp(-Math.pow((vx - 0.12 * vy) / 0.045, 2));
+        vy *= (1 - fissure);
+        vz *= (1 - fissure);
+        pos.setXYZ(i, vx, vy, vz);
+      }
+      g.computeVertexNormals();
+      return g;
+    }
+
+    let leftLungMesh = null, rightLungMesh = null;
+    for (const s of [-1, 1]) {
+      const lung = makeOrganMesh(makeLungGeo(s === 1), lungMat);
+      lung.scale.set(1.28, 1, 1);
+      lung.position.set(2.18, 0.03, s * 0.31);
+      skeletonGroup.add(lung);
+      if (s === -1) rightLungMesh = lung;
+      else leftLungMesh = lung;
+    }
+
+    // Consolidação alveolar póstero-inferior direita (LID) em Pneumonia 3D:
+    // ~0,75 do volume anterior, recuada medial (+z) e anteriormente (+y), 100% contida dentro do pulmão direito e atrás das costelas
+    const pneumoniaMat = (() => {
+      const mat = new THREE.MeshStandardMaterial({
+        color: 0xe6b8a2,
+        emissive: 0xe2cdc0,
+        emissiveIntensity: 0.72,
+        roughness: 0.88,
+        metalness: 0.0,
+        transparent: true,
+        opacity: 0.20,
+        depthWrite: false,
+        depthTest: true,
+        blending: THREE.AdditiveBlending,
+      });
+      mat.onBeforeCompile = (shader) => {
+        shader.fragmentShader = shader.fragmentShader.replace(
+          '#include <dithering_fragment>',
+          `
+          vec3 pneuV = normalize(vViewPosition);
+          vec3 pneuN = length(normal) > 0.001 ? normalize(normal) : vec3(0.0, 0.0, 1.0);
+          float pneuFade = pow(clamp(abs(dot(pneuN, pneuV)), 0.0, 1.0), 0.90);
+          gl_FragColor.rgb *= (0.85 + 0.50 * pneuFade);
+          gl_FragColor.a *= pneuFade;
+          #include <dithering_fragment>
+          `
+        );
+      };
+      mat.customProgramCacheKey = () => 'radlab-pneumonia-alveolar-haze-v2';
+      return mat;
+    })();
+    const pneumoniaGeo = new THREE.SphereGeometry(0.21, 22, 16);
+    {
+      const pp = pneumoniaGeo.attributes.position;
+      for (let i = 0; i < pp.count; i++) {
+        let vx = pp.getX(i), vy = pp.getY(i), vz = pp.getZ(i);
+        // Base côncava moldada à cúpula diafragmática direita e topo inclinado pela fissura oblíqua
+        const tVert = clamp((vx + 0.21) / 0.42, 0, 1);
+        const rHoriz = Math.hypot(vy / 0.21, vz / 0.21);
+        if (tVert < 0.35) {
+          vx += 0.045 * Math.pow((0.35 - tVert) / 0.35, 1.3) * Math.max(0, 1 - rHoriz * rHoriz * 0.75);
+        }
+        if (vx > 0.02 && vy > 0) {
+          vx -= 0.055 * (vy / 0.21) * clamp((vx - 0.02) / 0.19, 0, 1);
+        }
+        // Ondulação alveolar orgânica suave sem ultrapassar o envelope pulmonar
+        const cloud = 1.0 + 0.06 * Math.sin(vx * 24 + vy * 19) * Math.cos(vz * 22);
+        pp.setXYZ(i, vx * cloud, vy * 0.82 * cloud, vz * 0.80 * cloud);
+      }
+      pneumoniaGeo.computeVertexNormals();
+    }
+    const pneumoniaLobeMesh = makeOrganMesh(pneumoniaGeo, pneumoniaMat);
+    pneumoniaLobeMesh.scale.set(0.68, 0.68, 0.62);
+    pneumoniaLobeMesh.position.set(-0.13, -0.012, 0.032);
+    pneumoniaLobeMesh.visible = false;
+    if (rightLungMesh) rightLungMesh.add(pneumoniaLobeMesh);
+
+    // Coração Orgânico em Gota Oblíqua + Arco Aórtico com Troncos Supra-aórticos
+    const heartGeo = new THREE.SphereGeometry(0.24, 24, 18);
+    {
+      const pos = heartGeo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        let vx = pos.getX(i), vy = pos.getY(i), vz = pos.getZ(i);
+        const tSup = clamp((vx + 0.24) / 0.48, 0, 1);
+        const coneTaper = 0.62 + 0.56 * Math.pow(tSup, 0.75);
+        vx *= 1.16;
+        vy *= 0.68 * coneTaper;
+        vz *= 0.96 * coneTaper;
+        // Desvia o ápice inferiormente para a esquerda (+z) e anteriormente (+y)
+        const apexShift = Math.pow(1 - tSup, 1.45);
+        vz += 0.085 * apexShift;
+        vy += 0.045 * apexShift;
+        pos.setXYZ(i, vx, vy, vz);
+      }
+      heartGeo.computeVertexNormals();
+    }
+    const heartMesh = makeOrganMesh(heartGeo, heartMat);
+    heartMesh.scale.set(1, 1, 0.95);
+    heartMesh.position.set(1.94, 0.07, 0.15); // ápice voltado à esquerda (+z) e à frente (+y)
+    skeletonGroup.add(heartMesh);
+
     const aortaCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(2.14, 0.09, 0.04),
-      new THREE.Vector3(2.36, 0.11, 0.06),
-      new THREE.Vector3(2.44, 0.02, 0.11),
-      new THREE.Vector3(2.22, -0.07, 0.10),
-      new THREE.Vector3(1.52, -0.08, 0.07),
+      new THREE.Vector3(2.11, 0.09, 0.05),
+      new THREE.Vector3(2.35, 0.11, 0.06),
+      new THREE.Vector3(2.44, 0.03, 0.11),
+      new THREE.Vector3(2.24, -0.07, 0.10),
+      new THREE.Vector3(1.50, -0.09, 0.06),
     ]);
-    const aortaMesh = new THREE.Mesh(new THREE.TubeGeometry(aortaCurve, 36, 0.056, 20, false), aortaMat);
+    const aortaMesh = makeOrganMesh(new THREE.TubeGeometry(aortaCurve, 32, 0.054, 16, false), aortaMat);
     skeletonGroup.add(aortaMesh);
+    for (const [bx, bz] of [[2.38, -0.02], [2.42, 0.05], [2.40, 0.12]]) {
+      const brCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(bx, 0.06, bz),
+        new THREE.Vector3(bx + 0.22, 0.06, bz * 1.15),
+      ]);
+      skeletonGroup.add(makeOrganMesh(new THREE.TubeGeometry(brCurve, 6, 0.020, 8, false), aortaMat));
+    }
 
     // Cúpulas Diafragmáticas Direita (-z, ligeiramente mais alta) e Esquerda (+z) na base pulmonar
-    const rightDiaphragm = new THREE.Mesh(new THREE.SphereGeometry(0.36, 28, 18, 0, Math.PI * 2, 0, Math.PI * 0.52), diaphragmMat);
+    const rightDiaphragm = makeOrganMesh(new THREE.SphereGeometry(0.36, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.52), diaphragmMat);
     rightDiaphragm.rotation.z = -Math.PI / 2;
     rightDiaphragm.scale.set(0.55, 0.65, 0.92);
     rightDiaphragm.position.set(1.62, 0.0, -0.29);
-    const leftDiaphragm = new THREE.Mesh(new THREE.SphereGeometry(0.35, 28, 18, 0, Math.PI * 2, 0, Math.PI * 0.52), diaphragmMat);
+    const leftDiaphragm = makeOrganMesh(new THREE.SphereGeometry(0.35, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.52), diaphragmMat);
     leftDiaphragm.rotation.z = -Math.PI / 2;
     leftDiaphragm.scale.set(0.55, 0.65, 0.92);
     leftDiaphragm.position.set(1.56, 0.0, 0.29);
     skeletonGroup.add(rightDiaphragm, leftDiaphragm);
 
-    // (B.1) CÍNGULO DO MEMBRO SUPERIOR + BRAÇOS ARTICULADOS EM 2 SEGMENTOS (Ombro + Cotovelo + Mãos no Quadril em PA / Acima da Cabeça em Perfil)
+    // (B.1) CÍNGULO DO MEMBRO SUPERIOR + BRAÇOS, ANTEBRAÇOS E MÃOS ESCULPIDOS
     let leftArmFullGroup = null, rightArmFullGroup = null;
     let leftElbowGroup = null, rightElbowGroup = null;
+    let leftHandGroup = null, rightHandGroup = null;
     let leftScapGroup = null, rightScapGroup = null;
     let leftScapSurfaceMark = null, rightScapSurfaceMark = null;
-    const scapShape = new THREE.Shape();
-    scapShape.moveTo(0.28, -0.22);
-    scapShape.lineTo(0.26, 0.24);
-    scapShape.lineTo(-0.32, -0.18);
-    scapShape.closePath();
-    const scapGeo = new THREE.ExtrudeGeometry(scapShape, { depth: 0.024, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.008, bevelSegments: 2 });
 
     // Marcações anatômicas na superfície dorsal das costas (visíveis sob o feixe/laser em Tórax PA: Cruz em T7 e Ângulos Inferiores das Escápulas)
     const backLandmarksGroup = new THREE.Group();
@@ -1190,199 +2011,418 @@
       else rightScapSurfaceMark = scapArcLine;
     }
 
+    // Geometrias compartilhadas esculpidas do membro superior (braço, antebraço, palma, dedos e ossos longos)
+    const humBoneGeo = makeLongBoneLathe([
+      [-1.24, 0.02], [-1.18, 0.105], [-1.06, 0.068], [-0.62, 0.054], [-0.14, 0.068], [-0.02, 0.092], [0.06, 0.02]
+    ], 18);
+    const radiusBoneGeo = makeLongBoneLathe([
+      [-1.06, 0.015], [-0.98, 0.056], [-0.56, 0.030], [-0.12, 0.034], [-0.04, 0.046], [0.0, 0.015]
+    ], 14);
+    const ulnaBoneGeo = makeLongBoneLathe([
+      [-1.06, 0.015], [-0.98, 0.032], [-0.54, 0.030], [-0.10, 0.048], [0.03, 0.058], [0.07, 0.015]
+    ], 14);
+    const forearmSoftGeo = makeAnatomicalLoft([
+      [-1.06,  0.058, -0.058, 0.088], // punho esbelto
+      [-0.78,  0.086, -0.086, 0.102], // antebraço distal
+      [-0.30,  0.132, -0.132, 0.136], // ventre muscular braquiorradial/flexores
+      [-0.02,  0.124, -0.126, 0.128], // cotovelo contínuo
+      [ 0.10,  0.095, -0.095, 0.096], // tampa arredondada do olécrano (sem frestas na flexão)
+    ], 20, 2, true);
+    const palmShape = new THREE.Shape();
+    palmShape.moveTo(0.01, -0.056);
+    palmShape.quadraticCurveTo(-0.08, -0.072, -0.185, -0.076);
+    palmShape.quadraticCurveTo(-0.21, 0.0, -0.185, 0.078);
+    palmShape.quadraticCurveTo(-0.08, 0.076, 0.01, 0.058);
+    palmShape.quadraticCurveTo(0.03, 0.0, 0.01, -0.056);
+    const palmSoftGeo = new THREE.ExtrudeGeometry(palmShape, { depth: 0.030, bevelEnabled: true, bevelThickness: 0.016, bevelSize: 0.012, bevelSegments: 2 });
+    palmSoftGeo.translate(0, 0, -0.015);
+    palmSoftGeo.rotateX(Math.PI / 2);
+    palmSoftGeo.computeVertexNormals();
+
+    // Geometrias compartilhadas da mão (8 carpos + 5 metacarpos + 14 falanges marfim articuladas) e mangas digitais translúcidas
+    const carpalGeo = new THREE.SphereGeometry(0.0135, 10, 8);
+    carpalGeo.scale(0.95, 0.72, 1.12);
+    const handBoneSegGeo = makeLongBoneLathe([
+      [-0.5, 0.08], [-0.40, 0.25], [0.0, 0.13], [0.40, 0.25], [0.5, 0.08]
+    ], 10);
+    const distPhalGeo = makeLongBoneLathe([
+      [-0.5, 0.07], [-0.28, 0.16], [0.36, 0.24], [0.5, 0.08]
+    ], 10);
+    const digitSoftUnitGeo = makeLongBoneLathe([
+      [-1.0, 0.005], [-0.95, 0.015], [-0.55, 0.019], [0.02, 0.022], [0.05, 0.005]
+    ], 12);
+    const addHandBoneSeg = (parent, len, radScale, cx, cy, cz, ry = 0, rz = 0, isDistal = false) => {
+      const bm = makeBoneMesh(isDistal ? distPhalGeo : handBoneSegGeo);
+      bm.scale.set(len, radScale, radScale);
+      bm.position.set(cx, cy, cz);
+      bm.rotation.set(0, ry, rz);
+      parent.add(bm);
+      return bm;
+    };
+
     for (const s of [-1, 1]) {
       const clavCurve = new THREE.CatmullRomCurve3([
         new THREE.Vector3(2.69, 0.25, s * 0.08),
-        new THREE.Vector3(2.73, 0.28, s * 0.30),
+        new THREE.Vector3(2.73, 0.285, s * 0.30),
         new THREE.Vector3(2.75, 0.20, s * 0.56),
         new THREE.Vector3(2.74, 0.14, s * 0.78),
       ]);
-      const clavMesh = new THREE.Mesh(new THREE.TubeGeometry(clavCurve, 28, 0.028, 16, false), M.bone);
-      const ecJoint = new THREE.Mesh(new THREE.SphereGeometry(0.036, 16, 14), M.bone);
+      const clavMesh = makeBoneMesh(new THREE.TubeGeometry(clavCurve, 24, 0.028, 12, false));
+      const ecJoint = makeBoneMesh(new THREE.SphereGeometry(0.036, 14, 12));
       ecJoint.position.set(2.69, 0.25, s * 0.08);
-      const acJoint = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.028, 0.065), M.bone);
+      const acJoint = makeBoneMesh(new THREE.SphereGeometry(0.034, 14, 12));
+      acJoint.scale.set(0.85, 0.85, 1.35);
       acJoint.position.set(2.74, 0.14, s * 0.78);
       skeletonGroup.add(clavMesh, ecJoint, acJoint);
 
-      // Escápula Posterior (gira/desliza lateralmente no Tórax PA para liberar os campos pulmonares)
+      // Escápula 3D anatômica construída simetricamente sem escala negativa
       const scapGrp = new THREE.Group();
       scapGrp.position.set(2.42, -0.17, s * 0.52);
-      const scapBody = new THREE.Mesh(scapGeo, M.bone);
-      scapBody.rotation.x = Math.PI / 2;
-      if (s < 0) scapBody.scale.y = -1;
-      const scapSpine = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.048, 0.48), M.bone);
-      scapSpine.position.set(0.22, 0.09, s * 0.06);
-      scapSpine.rotation.x = -s * 0.36;
-      const acromion = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.038, 0.15), M.bone);
-      acromion.position.set(0.32, 0.28, s * 0.35);
-      acromion.rotation.z = -0.15;
-      const coracoid = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.030, 0.13, 16), M.bone);
-      coracoid.position.set(0.23, 0.25, s * 0.22);
+      const scapBladeShape = new THREE.Shape();
+      scapBladeShape.moveTo(0.28, -s * 0.20);  // ângulo superior medial
+      scapBladeShape.quadraticCurveTo(0.29, s * 0.06, 0.24, s * 0.24); // borda superior -> ângulo acromial/glenoide
+      scapBladeShape.quadraticCurveTo(0.02, s * 0.10, -0.32, -s * 0.15); // borda lateral até ângulo inferior arredondado
+      scapBladeShape.quadraticCurveTo(-0.34, -s * 0.20, -0.28, -s * 0.21);
+      scapBladeShape.quadraticCurveTo(0.0, -s * 0.22, 0.28, -s * 0.20); // borda medial espessa
+      const scapBladeGeo = new THREE.ExtrudeGeometry(scapBladeShape, {
+        depth: 0.020, bevelEnabled: true, bevelThickness: 0.009, bevelSize: 0.008, bevelSegments: 2
+      });
+      scapBladeGeo.translate(0, 0, -0.010);
+      scapBladeGeo.rotateX(Math.PI / 2);
+      // Curva subscapular sutil voltada ao gradil costal (+y côncavo)
+      const sPos = scapBladeGeo.attributes.position;
+      for (let i = 0; i < sPos.count; i++) {
+        const px = sPos.getX(i), py = sPos.getY(i), pz = sPos.getZ(i);
+        sPos.setY(i, py - 0.055 * (px * px * 2.2 + pz * pz * 1.4));
+      }
+      scapBladeGeo.computeVertexNormals();
+      const scapBody = makeBoneMesh(scapBladeGeo);
+
+      const spineCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0.10, -0.01, -s * 0.17),
+        new THREE.Vector3(0.20, -0.04, s * 0.05),
+        new THREE.Vector3(0.28,  0.02, s * 0.26),
+        new THREE.Vector3(0.32,  0.14, s * 0.34), // acrômio curvo proeminente sobre a cabeça umeral
+      ]);
+      const scapSpine = makeBoneMesh(new THREE.TubeGeometry(spineCurve, 16, 0.026, 10, false));
+      const acromion = makeBoneMesh(new THREE.SphereGeometry(0.058, 14, 12));
+      acromion.scale.set(1.2, 0.48, 1.35);
+      acromion.position.set(0.32, 0.145, s * 0.34);
+      const coracoid = makeBoneMesh(makeLongBoneLathe([[-0.06, 0.024], [0.0, 0.022], [0.07, 0.028]], 12));
+      coracoid.position.set(0.24, 0.16, s * 0.24);
       coracoid.rotation.set(s * 0.35, 0, Math.PI / 4);
-      const glenoid = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.082, 0.045, 24), M.bone);
-      glenoid.position.set(0.22, 0.15, s * 0.30);
-      glenoid.rotation.x = Math.PI / 2;
+      const glenoid = makeBoneMesh(makeLongBoneLathe([[-0.025, 0.068], [0.0, 0.088], [0.025, 0.055]], 16));
+      glenoid.position.set(0.22, 0.07, s * 0.29);
+      glenoid.rotation.y = s * Math.PI * 0.5;
       scapGrp.add(scapBody, scapSpine, acromion, coracoid, glenoid);
       skeletonGroup.add(scapGrp);
       if (s === -1) leftScapGroup = scapGrp;
       else rightScapGroup = scapGrp;
 
-      // Braço Articulado (Ombro + Úmero -> Cotovelo -> Antebraço + Mão)
+      // Braço Articulado (Cápsula deltoide + Braço esculpido -> Cotovelo -> Antebraço -> Mão esculpida)
       const armFullGrp = new THREE.Group();
       armFullGrp.position.set(2.64, -0.02, s * 0.89);
       skeletonGroup.add(armFullGrp);
       if (s === -1) leftArmFullGroup = armFullGrp;
       else rightArmFullGroup = armFullGrp;
 
-      const upperArmSoft = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.142, 1.24, 24), M.soft);
-      upperArmSoft.rotation.z = Math.PI / 2;
-      upperArmSoft.position.set(-0.60, -0.01, 0);
+      const upperArmSoftGeo = makeAnatomicalLoft([
+        [-1.24,  0.125, -0.125, 0.130, 0],           // cotovelo
+        [-0.84,  0.138, -0.138, 0.138, 0],           // braço distal
+        [-0.44,  0.162, -0.155, 0.155, 0],           // bíceps / tríceps
+        [-0.10,  0.188, -0.182, 0.182, -s * 0.02],   // inserção / relevo deltoide
+        [ 0.08,  0.175, -0.175, 0.175, -s * 0.06],   // cúpula deltoide encaixando sem fresta no ombro
+        [ 0.18,  0.075, -0.075, 0.085, -s * 0.09],   // fechamento arredondado superior
+      ], 22, 2, true);
+      const upperArmSoft = makeSoftMesh(upperArmSoftGeo);
 
-      const humHead = new THREE.Mesh(new THREE.SphereGeometry(0.112, 28, 24), M.bone);
-      humHead.scale.set(1.05, 0.96, 1.08);
-      humHead.position.set(0.02, 0.01, -s * 0.035);
-      const greaterTub = new THREE.Mesh(new THREE.SphereGeometry(0.058, 20, 18), M.bone);
-      greaterTub.scale.set(1.15, 0.85, 0.95);
-      greaterTub.position.set(-0.02, 0.02, s * 0.075);
-      const lesserTub = new THREE.Mesh(new THREE.SphereGeometry(0.044, 18, 16), M.bone);
-      lesserTub.position.set(-0.03, 0.075, s * 0.015);
-      const humShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.058, 1.18, 28), M.bone);
-      humShaft.rotation.z = Math.PI / 2;
-      humShaft.position.set(-0.62, -0.01, 0);
-      const humMarrow = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.030, 0.98, 20), M.marrow);
+      const humShaft = makeBoneMesh(humBoneGeo);
+      const humHead = makeBoneMesh(new THREE.SphereGeometry(0.105, 22, 18));
+      humHead.scale.set(1.06, 0.96, 1.06);
+      humHead.position.set(0.02, 0.01, -s * 0.042);
+      const greaterTub = makeBoneMesh(new THREE.SphereGeometry(0.052, 14, 12));
+      greaterTub.position.set(-0.02, 0.025, s * 0.062);
+      const humMarrow = makeBoneMesh(new THREE.CylinderGeometry(0.028, 0.024, 0.86, 14), M.marrow);
       humMarrow.rotation.z = Math.PI / 2;
-      humMarrow.position.set(-0.62, -0.01, 0);
-      const deltoidTub = new THREE.Mesh(new THREE.SphereGeometry(0.042, 16, 14), M.bone);
-      deltoidTub.scale.set(2.2, 0.65, 0.85);
-      deltoidTub.position.set(-0.48, 0.0, s * 0.048);
-      const humCondyles = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.068, 0.21, 24), M.bone);
-      humCondyles.rotation.x = Math.PI / 2;
-      humCondyles.position.set(-1.22, -0.01, 0);
-      const medEpicondyle = new THREE.Mesh(new THREE.SphereGeometry(0.048, 16, 14), M.bone);
-      medEpicondyle.position.set(-1.20, -0.01, -s * 0.115);
-      const latEpicondyle = new THREE.Mesh(new THREE.SphereGeometry(0.038, 16, 14), M.bone);
-      latEpicondyle.position.set(-1.21, -0.01, s * 0.102);
+      humMarrow.position.set(-0.62, 0, 0);
+      const humCondyles = makeBoneMesh(makeLongBoneLathe([[-0.095, 0.032], [-0.06, 0.068], [0.0, 0.052], [0.06, 0.066], [0.095, 0.032]], 16));
+      humCondyles.rotation.y = Math.PI / 2;
+      humCondyles.position.set(-1.21, -0.01, 0);
 
-      // Articulação do Cotovelo (Antebraço + Rádio + Ulna + Mão apoiada no quadril em PA)
+      // Articulação do Cotovelo (Antebraço esculpido + Rádio/Ulna distintos + Mão com palma, dedos e polegar)
       const elbowGrp = new THREE.Group();
       elbowGrp.position.set(-1.22, -0.01, 0);
       armFullGrp.add(elbowGrp);
       if (s === -1) leftElbowGroup = elbowGrp;
       else rightElbowGroup = elbowGrp;
 
-      const forearmSoft = new THREE.Mesh(new THREE.CylinderGeometry(0.136, 0.102, 1.12, 22), M.soft);
-      forearmSoft.rotation.z = Math.PI / 2;
-      forearmSoft.position.set(-0.56, 0, 0);
-      const radiusBone = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.032, 1.04, 20), M.bone);
-      radiusBone.rotation.z = Math.PI / 2;
-      radiusBone.position.set(-0.56, 0.01, s * 0.036);
-      const ulnaBone = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.038, 1.07, 20), M.bone);
-      ulnaBone.rotation.z = Math.PI / 2;
-      ulnaBone.position.set(-0.54, -0.01, -s * 0.034);
-      const handSoft = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.075, 0.16), M.soft);
-      handSoft.position.set(-1.18, 0, 0);
-      const handCarpals = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.042, 0.11), M.bone);
-      handCarpals.position.set(-1.15, 0, 0);
-      elbowGrp.add(forearmSoft, radiusBone, ulnaBone, handSoft, handCarpals);
+      const forearmSoft = makeSoftMesh(forearmSoftGeo);
+      const radiusBone = makeBoneMesh(radiusBoneGeo);
+      radiusBone.position.set(0, 0.012, s * 0.036);
+      const ulnaBone = makeBoneMesh(ulnaBoneGeo);
+      ulnaBone.position.set(0, -0.012, -s * 0.034);
 
-      armFullGrp.add(upperArmSoft, humHead, greaterTub, lesserTub, humShaft, humMarrow, deltoidTub, humCondyles, medEpicondyle, latEpicondyle);
-    }
+      const handGrp = new THREE.Group();
+      handGrp.position.set(-1.04, 0, 0);
+      elbowGrp.add(handGrp);
+      if (s === -1) leftHandGroup = handGrp;
+      else rightHandGroup = handGrp;
+      const palmSoft = makeSoftMesh(palmSoftGeo);
+      handGrp.add(palmSoft);
 
-    // 10 Pares de Arcos Costais (Costelas envolvendo os campos pulmonares)
-    for (let i = 0; i < 10; i++) {
-      const rx = 2.70 - i * 0.118;
-      const rWidthZ = 0.44 + 0.18 * Math.sin((i / 9) * Math.PI * 0.85);
-      const rHeightY = 0.20 + 0.04 * Math.sin((i / 9) * Math.PI);
-      for (const s of [-1, 1]) {
-        const ribGeo = new THREE.TorusGeometry(rWidthZ, 0.021, 12, 32, Math.PI * 0.88);
-        const rib = new THREE.Mesh(ribGeo, M.bone);
-        rib.rotation.set(0, Math.PI / 2, s > 0 ? -Math.PI * 0.44 : Math.PI * 0.56);
-        rib.scale.set(rHeightY / rWidthZ, 1, 1);
-        rib.position.set(rx - 0.04, 0.04, s * 0.06);
-        skeletonGroup.add(rib);
+      // 8 Ossos do Carpo em 2 fileiras de 4 articulados ao Rádio e à Ulna
+      for (let k = 0; k < 4; k++) {
+        const yArch = Math.abs(k - 1.5) * 0.0025;
+        const cProx = makeBoneMesh(carpalGeo);
+        cProx.position.set(-0.016, yArch, s * (0.041 - k * 0.027));
+        const cDist = makeBoneMesh(carpalGeo);
+        cDist.position.set(-0.045, yArch, s * (0.043 - k * 0.028));
+        handGrp.add(cProx, cDist);
       }
-    }
-    // Campos Pulmonares Radiolucentes Escuros (direito -z e esquerdo +z) e Silhueta Cardíaca à Esquerda (+z)
-    let leftLungMesh = null, rightLungMesh = null;
-    for (const s of [-1, 1]) {
-      const lung = new THREE.Mesh(new THREE.SphereGeometry(0.42, 32, 24), lungMat);
-      lung.scale.set(1.28, 0.48, 0.62);
-      lung.position.set(2.18, 0.03, s * 0.31);
-      skeletonGroup.add(lung);
-      if (s === -1) rightLungMesh = lung;
-      else leftLungMesh = lung;
-    }
-    const heartMesh = new THREE.Mesh(new THREE.SphereGeometry(0.25, 28, 24), heartMat);
-    heartMesh.scale.set(1.18, 0.68, 0.95);
-    heartMesh.position.set(1.94, 0.07, 0.15); // ápice cardíaco voltado para a esquerda (+z)
-    skeletonGroup.add(heartMesh);
 
-    // (C) COLUNA LOMBAR E ABDOME: 5 Vértebras Lombares L1–L5 (x = +0,55 a +1,45)
+      // Dedos 2 a 5 (Indicador, Médio, Anelar, Mínimo): 4 metacarpos em leque + 3 falanges separadas por dedo
+      const fingerSpecs = [
+        { zRoot:  0.041, zMcp:  0.054, xMcp: -0.172, p: 0.068, m: 0.044, d: 0.030, r: 0.040 },
+        { zRoot:  0.014, zMcp:  0.018, xMcp: -0.182, p: 0.076, m: 0.050, d: 0.034, r: 0.042 },
+        { zRoot: -0.014, zMcp: -0.018, xMcp: -0.175, p: 0.070, m: 0.046, d: 0.032, r: 0.040 },
+        { zRoot: -0.040, zMcp: -0.054, xMcp: -0.160, p: 0.054, m: 0.036, d: 0.026, r: 0.034 },
+      ];
+      for (const spec of fingerSpecs) {
+        const xRoot = -0.058, zRoot = s * spec.zRoot, xMcp = spec.xMcp, zMcp = s * spec.zMcp;
+        const dx = xMcp - xRoot, dz = zMcp - zRoot;
+        const mcLen = Math.hypot(dx, dz) - 0.006;
+        const ry = Math.atan2(dz, -dx);
+        addHandBoneSeg(handGrp, mcLen, spec.r * 1.15, (xRoot + xMcp) * 0.5, 0, (zRoot + zMcp) * 0.5, ry, 0, false);
+
+        const digitGrp = new THREE.Group();
+        digitGrp.position.set(xMcp, 0, zMcp);
+        digitGrp.rotation.y = ry;
+        handGrp.add(digitGrp);
+
+        // Falange proximal, média e distal com fendas articulares visíveis
+        const gap = 0.007;
+        addHandBoneSeg(digitGrp, spec.p, spec.r, -(gap + spec.p * 0.5), 0, 0, 0, 0.04, false);
+        const pipGrp = new THREE.Group();
+        pipGrp.position.set(-(gap + spec.p + gap), 0, 0);
+        pipGrp.rotation.z = 0.12;
+        digitGrp.add(pipGrp);
+        addHandBoneSeg(pipGrp, spec.m, spec.r * 0.88, -(spec.m * 0.5), 0, 0, 0, 0, false);
+
+        const dipGrp = new THREE.Group();
+        dipGrp.position.set(-(spec.m + gap), 0, 0);
+        dipGrp.rotation.z = 0.09;
+        pipGrp.add(dipGrp);
+        addHandBoneSeg(dipGrp, spec.d, spec.r * 0.80, -(spec.d * 0.5), 0, 0, 0, 0, true);
+
+        const fingerSoft = makeSoftMesh(digitSoftUnitGeo);
+        const totDigitLen = spec.p + spec.m + spec.d + gap * 3 + 0.015;
+        fingerSoft.scale.set(totDigitLen, spec.r * 22.5, spec.r * 22.5);
+        fingerSoft.rotation.z = 0.10;
+        digitGrp.add(fingerSoft);
+      }
+
+      // Polegar (1º dedo, lado radial +s*Z): 1º Metacarpo + 2 falanges (proximal e distal) em marfim
+      const thumbGrp = new THREE.Group();
+      thumbGrp.position.set(-0.048, 0.008, s * 0.050);
+      thumbGrp.rotation.y = s * 0.52;
+      thumbGrp.rotation.z = 0.08;
+      handGrp.add(thumbGrp);
+      addHandBoneSeg(thumbGrp, 0.086, 0.050, -0.048, 0, 0, 0, 0, false);
+      addHandBoneSeg(thumbGrp, 0.062, 0.044, -0.128, 0, 0, 0, 0.06, false);
+      addHandBoneSeg(thumbGrp, 0.044, 0.040, -0.188, -0.004, 0, 0, 0.10, true);
+      const thumbSoft = makeSoftMesh(digitSoftUnitGeo);
+      thumbSoft.scale.set(0.215, 1.02, 1.02);
+      thumbSoft.position.set(-0.01, 0, 0);
+      thumbSoft.rotation.z = 0.05;
+      thumbGrp.add(thumbSoft);
+
+      elbowGrp.add(forearmSoft, radiusBone, ulnaBone);
+      armFullGrp.add(upperArmSoft, humShaft, humHead, greaterTub, humMarrow, humCondyles);
+    }
+
+    // (C) COLUNA LOMBAR L1–L5 COM LORDOSE FISIOLÓGICA (x = +0,55 a +1,45)
     for (let i = 0; i < 5; i++) {
       const vx = 1.38 - i * 0.185;
-      const vBody = new THREE.Mesh(new THREE.CylinderGeometry(0.138, 0.142, 0.125, 28), M.bone);
-      vBody.rotation.z = Math.PI / 2;
-      vBody.position.set(vx, -0.11, 0);
-      const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.134, 0.134, 0.042, 24), discMat);
+      const yLord = -0.10 + 0.042 * Math.sin((i / 4) * Math.PI);
+      const vBody = makeBoneMesh(vertBodyGeo);
+      vBody.scale.set(0.125, 0.136, 0.155);
+      vBody.position.set(vx, yLord, 0);
+      const disc = makeBoneMesh(new THREE.CylinderGeometry(0.132, 0.132, 0.040, 18), discMat);
       disc.rotation.z = Math.PI / 2;
-      disc.position.set(vx - 0.088, -0.11, 0);
-      const transv = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.038, 0.46), M.bone);
-      transv.position.set(vx, -0.14, 0);
-      const spinous = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.14, 0.042), M.bone);
-      spinous.position.set(vx - 0.02, -0.22, 0);
+      disc.position.set(vx - 0.088, yLord, 0);
+      const transv = makeBoneMesh(transvRodGeo);
+      transv.scale.set(1.08, 1.05, 1.45);
+      transv.position.set(vx, yLord - 0.03, 0);
+      const spinous = makeBoneMesh(spinousConeGeo);
+      spinous.scale.set(1.25, 1.15, 1.1);
+      spinous.position.set(vx - 0.02, yLord - 0.16, 0);
       skeletonGroup.add(vBody, disc, transv, spinous);
     }
 
-    // (D) PELVE / QUADRIL: Ossos Ilíacos, Sacro e Articulações Coxofemorais (x = -0,35 a +0,55)
-    const sacrum = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.52, 24), M.bone);
-    sacrum.rotation.z = Math.PI / 2;
-    sacrum.scale.set(0.52, 1, 1.15);
-    sacrum.position.set(0.22, -0.12, 0);
-    skeletonGroup.add(sacrum);
+    // (D) PELVE / QUADRIL: Sacro Curvo, Asas Ilíacas 3D (ExtrudeGeometry com curvatura), Sínfise Púbica e Coxofemorais (x = -0,35 a +0,55)
+    const sacrumGeo = makeAnatomicalLoft([
+      [-0.02, -0.03, -0.09, 0.045], // cóccix distal curvo
+      [ 0.12, -0.07, -0.16, 0.10],  // sacro inferior
+      [ 0.28, -0.10, -0.22, 0.165], // concavidade anterior pélvica
+      [ 0.45, -0.06, -0.19, 0.21],  // base sacral S1 articulando com L5
+    ], 18, 2, true);
+    skeletonGroup.add(makeBoneMesh(sacrumGeo));
+
+    // Cartilagem da Sínfise Púbica unindo os dois ossos púbicos na linha média
+    const pubicSymph = makeBoneMesh(makeLongBoneLathe([[-0.055, 0.02], [-0.04, 0.045], [0.04, 0.045], [0.055, 0.02]], 14), cartilageMat);
+    pubicSymph.position.set(-0.15, 0.145, 0);
+    skeletonGroup.add(pubicSymph);
+
     for (const s of [-1, 1]) {
-      const ilium = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.085, 18, 36, Math.PI * 0.85), M.bone);
-      ilium.rotation.set(s * 0.35, Math.PI / 2 + s * 0.25, 0);
-      ilium.scale.set(1.15, 0.85, 0.65);
-      ilium.position.set(0.22, -0.02, s * 0.38);
-      const pubis = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.042, 16, 28), M.bone);
-      pubis.rotation.set(0.3, 0.2, 0);
-      pubis.position.set(-0.14, 0.05, s * 0.19);
-      const femHead = new THREE.Mesh(new THREE.SphereGeometry(0.135, 28, 24), M.bone);
-      femHead.position.set(-0.12, -0.01, s * 0.30);
-      const femNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.105, 0.26, 24), M.bone);
-      femNeck.position.set(-0.22, -0.01, s * 0.32);
-      femNeck.rotation.z = Math.PI / 2 - s * 0.45;
-      femNeck.rotation.y = s * 0.55;
-      skeletonGroup.add(ilium, pubis, femHead, femNeck);
+      // Asa ilíaca + corpo do ílio/ísquio em ExtrudeGeometry com bevel e curvatura 3D (sem escala negativa)
+      const hipShape = new THREE.Shape();
+      hipShape.moveTo(0.40, -0.08);
+      hipShape.quadraticCurveTo(0.54, 0.10, 0.42, 0.22);   // crista ilíaca ampla
+      hipShape.quadraticCurveTo(0.24, 0.24, 0.10, 0.11);   // incisura anterior até espinha ilíaca anteroinferior
+      hipShape.quadraticCurveTo(-0.02, 0.12, -0.14, 0.16); // ramo superior do púbis rumo à sínfise
+      hipShape.lineTo(-0.22, 0.13);
+      hipShape.quadraticCurveTo(-0.30, 0.01, -0.22, -0.10); // tuberosidade isquiática
+      hipShape.quadraticCurveTo(-0.08, -0.14, 0.14, -0.12); // grande incisura isquiática
+      hipShape.quadraticCurveTo(0.28, -0.12, 0.40, -0.08);
+      // Forame obturado anatômico
+      const obtHole = new THREE.Path();
+      obtHole.absellipse(-0.14, 0.04, 0.055, 0.048, 0, Math.PI * 2, false);
+      hipShape.holes.push(obtHole);
+      const hipGeo = new THREE.ExtrudeGeometry(hipShape, {
+        depth: 0.055, bevelEnabled: true, bevelThickness: 0.018, bevelSize: 0.014, bevelSegments: 2
+      });
+      hipGeo.translate(0, 0, -0.027);
+      // Abre a asa ilíaca lateralmente em leque (EIAS voltada anteriormente e lateralmente)
+      const hPos = hipGeo.attributes.position;
+      for (let i = 0; i < hPos.count; i++) {
+        const x = hPos.getX(i), y = hPos.getY(i), z = hPos.getZ(i);
+        const wingLat = clamp((x - 0.05) / 0.42, 0, 1);
+        const pubMed = clamp((0.02 - x) / 0.16, 0, 1) * clamp((y - 0.06) / 0.10, 0, 1);
+        hPos.setZ(i, z + s * (0.31 + 0.19 * wingLat * (0.4 + y * 2.2) - 0.26 * pubMed));
+        hPos.setY(i, y + 0.06 * wingLat);
+      }
+      hipGeo.computeVertexNormals();
+      const hipBone = makeBoneMesh(hipGeo);
+
+      // Cápsula / borda do acetábulo e cabeça + colo do fêmur encaixados
+      const acetabRim = makeBoneMesh(new THREE.TorusGeometry(0.115, 0.026, 10, 20));
+      acetabRim.rotation.y = s * Math.PI * 0.42;
+      acetabRim.position.set(-0.11, -0.01, s * 0.305);
+      const femHead = makeBoneMesh(new THREE.SphereGeometry(0.118, 22, 18));
+      femHead.position.set(-0.11, -0.01, s * 0.295);
+      const femNeck = makeBoneMesh(makeLongBoneLathe([[-0.12, 0.088], [-0.04, 0.068], [0.04, 0.066], [0.11, 0.084]], 14));
+      femNeck.position.set(-0.21, -0.01, s * 0.325);
+      femNeck.rotation.y = s * 0.52;
+      skeletonGroup.add(hipBone, acetabRim, femHead, femNeck);
     }
 
-    // (E) MEMBROS INFERIORES: Fêmures, Joelhos e Tíbias (x = -4,30 a -0,20)
+    // (E) MEMBROS INFERIORES: Fêmures, Côndilos, Patelas, Tíbias + Fíbulas distintas e Ossos dos Pés Esculpidos (x = -4,30 a -0,20)
+    const femurBoneGeo = makeLongBoneLathe([
+      [-2.09, 0.03], [-2.00, 0.165], [-1.85, 0.112], [-1.20, 0.088], [-0.46, 0.115], [-0.30, 0.142], [-0.22, 0.03]
+    ], 22);
+    const tibiaBoneGeo = makeLongBoneLathe([
+      [-3.99, 0.02], [-3.92, 0.115], [-3.76, 0.076], [-3.12, 0.068], [-2.35, 0.088], [-2.21, 0.155], [-2.16, 0.02]
+    ], 20);
+    const fibulaBoneGeo = makeLongBoneLathe([
+      [-4.01, 0.015], [-3.94, 0.048], [-3.80, 0.028], [-3.14, 0.024], [-2.42, 0.028], [-2.29, 0.052], [-2.25, 0.015]
+    ], 14);
+    const NEG_X = new THREE.Vector3(-1, 0, 0);
+    const _footSegDir = new THREE.Vector3();
+    function addArchBoneSeg(parent, pA, pB, radScale, isDistal = false) {
+      _footSegDir.subVectors(pB, pA);
+      const len = _footSegDir.length();
+      if (len < 0.002) return;
+      const bm = makeBoneMesh(isDistal ? distPhalGeo : handBoneSegGeo);
+      bm.scale.set(len, radScale, radScale);
+      bm.position.addVectors(pA, pB).multiplyScalar(0.5);
+      bm.quaternion.setFromUnitVectors(NEG_X, _footSegDir.normalize());
+      parent.add(bm);
+    }
+
     for (const s of [-1, 1]) {
       const zLeg = s * 0.32;
-      const femShaft = new THREE.Mesh(new THREE.CylinderGeometry(BONE.rShaft, BONE.rShaft * 0.92, BONE.halfLen * 2, 48, 1, true), M.bone);
-      femShaft.rotation.z = Math.PI / 2;
-      femShaft.position.set(-1.20, 0, zLeg);
-      const femMarrow = new THREE.Mesh(new THREE.CylinderGeometry(BONE.rMarrow, BONE.rMarrow, BONE.halfLen * 1.65, 36), M.marrow);
+      const femShaft = makeBoneMesh(femurBoneGeo);
+      femShaft.position.set(0, 0, zLeg);
+      const femMarrow = makeBoneMesh(new THREE.CylinderGeometry(BONE.rMarrow * 0.78, BONE.rMarrow * 0.78, BONE.halfLen * 1.55, 20), M.marrow);
       femMarrow.rotation.z = Math.PI / 2;
       femMarrow.position.set(-1.20, 0, zLeg);
-      const trochanter = new THREE.Mesh(new THREE.SphereGeometry(0.19, 28, 24), M.bone);
-      trochanter.scale.set(1.1, 0.85, 0.95);
-      trochanter.position.set(-0.32, 0, zLeg + s * 0.04);
-      const condyles = new THREE.Mesh(new THREE.SphereGeometry(0.21, 32, 24), M.bone);
-      condyles.scale.set(0.92, 0.88, 1.12);
-      condyles.position.set(-2.08, 0, zLeg);
-      const patella = new THREE.Mesh(new THREE.SphereGeometry(0.085, 20, 18), M.bone);
-      patella.scale.set(1.1, 0.55, 0.95);
-      patella.position.set(-2.14, 0.18, zLeg);
-      const tibiaShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.095, 1.72, 36), M.bone);
-      tibiaShaft.rotation.z = Math.PI / 2;
-      tibiaShaft.position.set(-3.12, -0.01, zLeg - s * 0.02);
-      const fibulaShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.038, 1.66, 20), M.bone);
-      fibulaShaft.rotation.z = Math.PI / 2;
-      fibulaShaft.position.set(-3.14, -0.04, zLeg + s * 0.09);
-      const footBones = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.36, 0.14), M.bone);
-      footBones.position.set(-4.15, 0.06, zLeg);
-      skeletonGroup.add(femShaft, femMarrow, trochanter, condyles, patella, tibiaShaft, fibulaShaft, footBones);
+      const trochanter = makeBoneMesh(new THREE.SphereGeometry(0.115, 18, 14));
+      trochanter.scale.set(1.25, 0.85, 0.95);
+      trochanter.position.set(-0.31, -0.01, zLeg + s * 0.075);
+      // Côndilos femorais medial e lateral duplos no joelho
+      const medCond = makeBoneMesh(new THREE.SphereGeometry(0.105, 16, 14));
+      medCond.scale.set(1.1, 0.92, 0.88);
+      medCond.position.set(-2.06, -0.01, zLeg - s * 0.075);
+      const latCond = makeBoneMesh(new THREE.SphereGeometry(0.105, 16, 14));
+      latCond.scale.set(1.1, 0.92, 0.88);
+      latCond.position.set(-2.06, -0.01, zLeg + s * 0.075);
+      const patella = makeBoneMesh(new THREE.SphereGeometry(0.074, 16, 14));
+      patella.scale.set(1.05, 0.52, 0.95);
+      patella.position.set(-2.12, 0.165, zLeg);
+      const tibiaShaft = makeBoneMesh(tibiaBoneGeo);
+      tibiaShaft.position.set(0, -0.008, zLeg - s * 0.025);
+      const fibulaShaft = makeBoneMesh(fibulaBoneGeo);
+      fibulaShaft.position.set(0, -0.035, zLeg + s * 0.095);
+      // Maléolos medial (tíbia) e lateral (fíbula) abraçando o tálus
+      const medMall = makeBoneMesh(new THREE.SphereGeometry(0.042, 12, 10));
+      medMall.scale.set(1.2, 0.85, 0.72);
+      medMall.position.set(-4.01, -0.005, zLeg - s * 0.056);
+      const latMall = makeBoneMesh(new THREE.SphereGeometry(0.034, 12, 10));
+      latMall.scale.set(1.3, 0.80, 0.68);
+      latMall.position.set(-4.04, -0.028, zLeg + s * 0.088);
+
+      // Esqueleto articulado real do Pé (-4.30 = planta, +x = tornozelo, -y = calcanhar, +y = dedos, -s*Z = lado medial/hálux)
+      const footSkelGrp = new THREE.Group();
+      footSkelGrp.position.set(-4.30, 0.0, zLeg);
+      // 1. Calcâneo (osso do calcanhar projetado posteriormente em -Y) e Tálus (na pinça maleolar)
+      const calcaneus = makeBoneMesh(new THREE.SphereGeometry(1, 16, 12));
+      calcaneus.scale.set(0.048, 0.102, 0.038);
+      calcaneus.rotation.z = 0.20;
+      calcaneus.position.set(0.078, -0.048, s * 0.010);
+      const talus = makeBoneMesh(new THREE.SphereGeometry(1, 16, 12));
+      talus.scale.set(0.052, 0.064, 0.044);
+      talus.rotation.z = -0.18;
+      talus.position.set(0.185, 0.025, -s * 0.006);
+      // 2. Bloco do Mediopé (Navicular medial, Cuboide lateral e 3 Cuneiformes)
+      const navicular = makeBoneMesh(carpalGeo);
+      navicular.scale.set(2.0, 1.5, 2.2);
+      navicular.position.set(0.135, 0.112, -s * 0.030);
+      const cuboid = makeBoneMesh(carpalGeo);
+      cuboid.scale.set(2.1, 2.0, 1.9);
+      cuboid.position.set(0.092, 0.108, s * 0.038);
+      footSkelGrp.add(calcaneus, talus, navicular, cuboid);
+      for (const [cx, cz] of [[0.128, -s * 0.046], [0.124, -s * 0.018], [0.114, s * 0.010]]) {
+        const cun = makeBoneMesh(carpalGeo);
+        cun.scale.set(1.6, 1.5, 1.4);
+        cun.position.set(cx, 0.156, cz);
+        footSkelGrp.add(cun);
+      }
+
+      // 3. 5 Metatarsos separados (arco longitudinal até a cabeça na bola do pé) + Falanges dos Pododáctilos divididas
+      const toeSpecs = [
+        // 1º Raio (Hálux medial: 1º metatarso espesso + 2 falanges robustas)
+        { z0: -0.046, z1: -0.046, x0: 0.120, y0: 0.178, yHead: 0.308, rad: 0.060, ph: [0.050, 0.038] },
+        // 2º a 5º Raios (laterais com falanges articuladas proporcionais)
+        { z0: -0.018, z1: -0.019, x0: 0.118, y0: 0.178, yHead: 0.322, rad: 0.040, ph: [0.042, 0.026, 0.018] },
+        { z0:  0.008, z1:  0.008, x0: 0.110, y0: 0.174, yHead: 0.312, rad: 0.038, ph: [0.038, 0.024, 0.017] },
+        { z0:  0.032, z1:  0.034, x0: 0.098, y0: 0.168, yHead: 0.298, rad: 0.036, ph: [0.034, 0.020, 0.015] },
+        { z0:  0.050, z1:  0.056, x0: 0.088, y0: 0.160, yHead: 0.280, rad: 0.035, ph: [0.030, 0.020] },
+      ];
+      for (const t of toeSpecs) {
+        const pMt0 = new THREE.Vector3(t.x0, t.y0, s * t.z0);
+        const pMt1 = new THREE.Vector3(0.046, t.yHead, s * t.z1);
+        addArchBoneSeg(footSkelGrp, pMt0, pMt1, t.rad, false);
+        let curY = t.yHead + 0.007;
+        for (let idx = 0; idx < t.ph.length; idx++) {
+          const plen = t.ph[idx];
+          const pA = new THREE.Vector3(0.040, curY, s * t.z1);
+          const pB = new THREE.Vector3(0.038, curY + plen, s * t.z1);
+          addArchBoneSeg(footSkelGrp, pA, pB, t.rad * (idx === 0 ? 0.90 : 0.78), idx === t.ph.length - 1);
+          curY += plen + 0.006;
+        }
+      }
+
+      skeletonGroup.add(femShaft, femMarrow, trochanter, medCond, latCond, patella, tibiaShaft, fibulaShaft, medMall, latMall, footSkelGrp);
     }
 
     // Representações atômicas simplificadas (Bohr) no tecido mole (C/O/H, Z baixo) e nas costelas/osso torácico (Cálcio Ca, Z=20)
@@ -1597,18 +2637,18 @@
 
     /* ---------- RÓTULOS 3D (ESPAÇADOS VERTICALMENTE E COM OCULTAÇÃO DINÂMICA ANTI-COLISÃO) ---------- */
     scene.updateMatrixWorld(true);
-    // Rótulos micro (visíveis somente na Câmera 1: Interior da Ampola, espaçados vertical e horizontalmente)
-    addLabel(tube, 'Ampola de vidro (vácuo)', new THREE.Vector3(-1.35, 1.88, 0.15), '', 'tube');
-    addLabel(tube, 'Fole de Expansão do Óleo', new THREE.Vector3(-3.32, 1.38, 0.25), 'warm', 'tube');
-    addLabel(tube, 'Óleo Mineral Isolante (Dielétrico)', new THREE.Vector3(0.05, -1.68, 0.35), 'warm', 'tube');
-    addLabel(cathode, 'Cátodo (−)', new THREE.Vector3(-1.35, 1.05, 0.0), '', 'tube');
-    addLabel(cathode, 'Filamento · W (fino/grosso)', new THREE.Vector3(-1.55, 0.08, 0.35), 'warm', 'tube');
-    addLabel(cathode, 'Capa focalizadora · Ni', new THREE.Vector3(-1.15, -0.88, 0.35), '', 'tube');
-    addLabel(anode, 'Ânodo giratório (+)', new THREE.Vector3(0.45, 1.85, 0.0), '', 'tube');
-    addLabel(anode, 'Pista focal · W (Ponto Focal)', new THREE.Vector3(0.15, 0.72, 0.35), 'warm', 'tube');
-    addLabel(anode, 'Base/rotor · Cu', new THREE.Vector3(2.35, 0.95, 0.25), 'cu', 'tube');
-    addLabel(anode, 'Estator de indução', new THREE.Vector3(2.45, -0.95, 0.25), '', 'tube');
-    addLabel(headAssembly, 'Filtro 2,5 mm Al + Colimador', new THREE.Vector3(0.0, -0.46, 0.32), '', 'tube');
+    // Rótulos micro (visíveis somente na Câmera 1: Interior da Ampola compacta)
+    addLabel(tube, 'Ampola de vidro (vácuo)', new THREE.Vector3(-0.35, 1.50, 0.15), '', 'tube');
+    addLabel(tube, 'Fole de Expansão do Óleo', new THREE.Vector3(-1.35, 1.25, 0.20), 'warm', 'tube');
+    addLabel(tube, 'Óleo Mineral Isolante (Dielétrico)', new THREE.Vector3(0.15, -1.62, 0.30), 'warm', 'tube');
+    addLabel(cathode, 'Cátodo (−) · 3 Condutores', new THREE.Vector3(-0.45, 0.72, 0.0), '', 'tube');
+    addLabel(cathode, 'Filamento · W (fino/grosso)', new THREE.Vector3(0.06, 0.14, 0.28), 'warm', 'tube');
+    addLabel(cathode, 'Capa focalizadora · Ni/Mo', new THREE.Vector3(-0.08, -0.42, 0.24), '', 'tube');
+    addLabel(anode, 'Ânodo giratório (+)', new THREE.Vector3(0.30, 1.48, 0.0), '', 'tube');
+    addLabel(anode, 'Pista focal · W (Ponto Focal)', new THREE.Vector3(0.15, 0.65, 0.28), 'warm', 'tube');
+    addLabel(anode, 'Rotor longo · Cu', new THREE.Vector3(2.05, 0.50, 0.22), 'cu', 'tube');
+    addLabel(anode, 'Estator de indução', new THREE.Vector3(2.15, -0.98, 0.22), '', 'tube');
+    addLabel(headAssembly, 'Filtro 2,5 mm Al · Espelho 45° · Colimador', new THREE.Vector3(-0.26, -0.46, 0.26), '', 'tube');
 
     // Rótulos anatômicos e atômicos (visíveis na Câmera 2: Interação no Paciente, centrados na anatomia torácica)
     const lblThoraxPA = addLabel(bodyPostureGroup, 'Tórax · Pulmões, Coração, Arco Aórtico e Costelas', new THREE.Vector3(2.22, 0.44, -0.16), 'bio', 'patient');
@@ -1621,7 +2661,7 @@
     addLabel(atomsGroup, 'Átomo de Cálcio · Ca (Z=20 · Fotoelétrico)', new THREE.Vector3(0.52, -0.42, 0.22), 'warm', 'patient');
 
     // Rótulos macro da sala hospitalar (visíveis na Câmera 3: Visão Geral da Sala, bem espaçados e sem sobreposição no centro)
-    addLabel(headAssembly, 'Cabeçote Blindado · Cúpula (~45 cm)', new THREE.Vector3(0.45, 1.35, 0.25), 'zone', 'room');
+    addLabel(headAssembly, 'Cabeçote Blindado · Cúpula', new THREE.Vector3(0.35, 1.05, 0.22), 'zone', 'room');
     const rcLabelObj = addLabel(headAssembly, 'Raio Central (RC) · Laser 0°', new THREE.Vector3(0.85, -2.15, 0.22), 'warm', 'room');
     addLabel(tableBuckyTrayGroup, 'Bandeja Bucky Móvel · Grade 10:1 + Detector DR (0°)', new THREE.Vector3(0.0, DET_Y - 1.15, 1.35), 'zone', 'room');
     const sidTableLabelObj = addLabel(scene, 'DFoFi / SID Mesa = 100 cm', new THREE.Vector3(-3.35, (FS.y + DET_Y) / 2, 0.9), 'warm', 'room');
@@ -1633,21 +2673,22 @@
       return {
         renderer, labelRenderer, scene, camera, controls, composer, FS, M, labels, glowTex,
         headAssembly, tube, spin, filaments, housingFrontWall, housingRingFrontMat,
+        focalSpotHolder, focalSpotMesh, focalSpotMat,
         bellowsAccordionGrp, bellowsCap, bellowsMat, BELLOWS_BASE_LEN, colShuttersX, colShuttersZ,
         apUp, apLo, colFieldGroup, colProjGroup, colSkinProjGroup, rcLaserLine, rcSpotGroup, beamCone,
-        beamLine, beamLineMat, focalGlow, focalLight, filamentLight, glassProfile, OIL_ARC,
+        beamLine, beamLineMat, focalGlow, focalLight, filamentLight, glassProfile, housingProfile, OIL_ARC,
         tableBuckyTrayGroup, wbReceptorGroup, strips, wbStrips, sidTableLine, sidTableTopTick,
         sidTableBotTick, sidWallLine, sidWallLeftTick, sidTableLabelObj,
-        sidWallLabelObj, rcLabelObj, detTex, patient, bodyPostureGroup, headCervicalGroup,
-        leftArmFullGroup, rightArmFullGroup, leftElbowGroup, rightElbowGroup, leftScapGroup,
+        sidWallLabelObj, rcLabelObj, detTex, patient, bodyPostureGroup, headCervicalGroup, cervicalVerts,
+        leftArmFullGroup, rightArmFullGroup, leftElbowGroup, rightElbowGroup, leftHandGroup, rightHandGroup, leftScapGroup,
         rightScapGroup, leftScapSurfaceMark, rightScapSurfaceMark, backLandmarksGroup,
-        rightDiaphragm, leftDiaphragm, leftLungMesh, rightLungMesh, heartMesh, t7TargetRing,
+        rightDiaphragm, leftDiaphragm, leftLungMesh, rightLungMesh, pneumoniaLobeMesh, heartMesh, t7TargetRing,
         atomsGroup, atomModels, standColumnGroup, standArmGroup
       };
     }
 
     function __build3DStage2(THREE, _3d, vecs) {
-      const { scene, FS, glowTex, headAssembly, tube, tableBuckyTrayGroup, atomModels, filaments, glassProfile, OIL_ARC } = _3d;
+      const { scene, FS, glowTex, headAssembly, tube, tableBuckyTrayGroup, atomModels, filaments, glassProfile, housingProfile, OIL_ARC } = _3d;
       const { _v, _w, _u, _prev, _fp, _cloudOff, _beamAxis } = vecs;
     function makeCloud(max, size) {
       const g = new THREE.BufferGeometry();
@@ -1739,11 +2780,15 @@
       for (let n = 0; n < MAX_PH; n++) { const c = photons[phCursor = (phCursor + 1) % MAX_PH]; if (!c.alive) { ph = c; break; } }
       if (!ph) return;
       const fsz = (state.focus === 'fine' ? 0.025 : 0.07) * TUBE_SCALE;
-      // Posição inicial no Ponto Focal (local em headAssembly → mundo)
-      ph.p.set(rand(-fsz, fsz) * 0.4, 0, rand(-fsz, fsz)).applyMatrix4(headAssembly.matrixWorld);
-      // Restringe a emissão dos fótons exatamente à janela retangular colimada (colX × colZ)
-      const halfColX = DET_HALF * clamp((state.colX || 35) / 43, 8 / 43, 1);
-      const halfColZ = DET_HALF * clamp((state.colZ || 35) / 43, 8 / 43, 1);
+      const fo = focusTargetOffset();
+      // Posição inicial no Ponto Focal específico do filamento ativo sobre o chanfro do ânodo
+      ph.p.set(fo.dx * TUBE_SCALE + rand(-fsz, fsz) * 0.4, fo.dy * TUBE_SCALE, rand(-fsz, fsz)).applyMatrix4(headAssembly.matrixWorld);
+      // Restringe a emissão dos fótons exatamente à janela retangular colimada (invertida em X/Z no Bucky Mural 90°)
+      const isWallCol = state.receptor === 'wall';
+      const colXCm = isWallCol ? (state.colZ || 43) : (state.colX || 35);
+      const colZCm = isWallCol ? (state.colX || 35) : (state.colZ || 43);
+      const halfColX = DET_HALF * clamp(colXCm / 43, 8 / 43, 1);
+      const halfColZ = DET_HALF * clamp(colZCm / 43, 8 / 43, 1);
       let tx, tz;
       do { tx = rand(-halfColX, halfColX); tz = rand(-halfColZ, halfColZ); } while (Math.random() > heel(tx));
       const sidUnits = state.currentSid / SCENE_CM_PER_UNIT;
@@ -1812,7 +2857,8 @@
       _v.set(0.028 * TUBE_SCALE, rand(-0.028, 0.028) * TUBE_SCALE, rand(-0.5, 0.5) * f.len * TUBE_SCALE).applyQuaternion(headAssembly.quaternion);
       el.s.add(_v);
       const fsz = (state.focus === 'fine' ? 0.025 : 0.07) * TUBE_SCALE;
-      el.e.set(-0.015 * TUBE_SCALE, rand(-0.01, 0.01) * TUBE_SCALE, rand(-fsz, fsz)).applyMatrix4(headAssembly.matrixWorld);
+      const fo = focusTargetOffset();
+      el.e.set((fo.dx - 0.015) * TUBE_SCALE, (fo.dy + rand(-0.012, 0.012)) * TUBE_SCALE, rand(-fsz, fsz)).applyMatrix4(headAssembly.matrixWorld);
       el.t = 0;
       // velocidade dos elétrons diretamente proporcional à diferença de potencial (kVp)
       const speedFactor = 0.65 + 1.85 * ((state.kvp - 40) / 85); // 0.65x em 40 kVp até 2.50x em 125 kVp
@@ -2010,22 +3056,24 @@
     }
 
     // --- Micropartículas sutis de convecção térmica circulando no Óleo Mineral Isolante (fora da ampola de vidro) ---
-    function glassOuterRadiusAt(x) {
-      if (x <= -3.55 || x >= 4.35) return 0.38;
-      for (let i = 0; i < glassProfile.length - 1; i++) {
-        const [r0, x0] = glassProfile[i];
-        const [r1, x1] = glassProfile[i + 1];
+    function profileRadiusAt(profile, x, fallback) {
+      if (x <= profile[0][1]) return profile[0][0];
+      const last = profile[profile.length - 1];
+      if (x >= last[1]) return last[0];
+      for (let i = 0; i < profile.length - 1; i++) {
+        const [r0, x0] = profile[i];
+        const [r1, x1] = profile[i + 1];
         if (x >= x0 && x <= x1) {
           const t = (x - x0) / Math.max(0.0001, x1 - x0);
           return r0 + (r1 - r0) * t;
         }
       }
-      return 1.42;
+      return fallback;
     }
     const N_OIL_PARTICLES = 180;
     const oilParticles = Array.from({ length: N_OIL_PARTICLES }, (_, idx) => ({
       band: idx % 2 === 0 ? 1 : -1,   // +1 = faixa periférica superior (junto ao Fole), -1 = faixa periférica inferior
-      x: rand(-3.72, 4.36),
+      x: rand(-1.58, 5.10),
       rFrac: rand(0.14, 0.90),
       arcFrac: rand(0.08, 0.92),      // restrito estritamente ao arco periférico de corte (OIL_ARC)
       wobblePh: rand(0, Math.PI * 2),
@@ -2057,17 +3105,17 @@
         // na faixa inferior (band = -1) retorna pela base periférica (-x → +x), sem jamais cruzar a janela central!
         const dirX = p.band === 1 ? -1 : 1;
         p.x += dirX * p.baseSpeed * speedMult * dt;
-        if (p.x < -3.72) {
-          p.x = -3.72 + rand(0, 0.15);
+        if (p.x < -1.58) {
+          p.x = -1.58 + rand(0, 0.12);
           p.band = -1; // desce pela cavidade periférica esquerda para retornar pela faixa inferior
-        } else if (p.x > 4.36) {
-          p.x = 4.36 - rand(0, 0.15);
+        } else if (p.x > 5.10) {
+          p.x = 5.10 - rand(0, 0.12);
           p.band = 1;  // sobe pela cavidade periférica direita para circular pela faixa superior
         }
 
-        // Restrito exclusivamente às bordas superior e inferior (fora do contorno da ampola de vidro)
-        const rInner = Math.max(0.45, glassOuterRadiusAt(p.x) + 0.07);
-        const rOuter = p.x < -3.72 || p.x > 4.38 ? 1.64 : 1.74;
+        // Restrito exclusivamente às bordas superior e inferior (fora da ampola de vidro e dentro da cúpula)
+        const rInner = Math.max(0.32, profileRadiusAt(glassProfile, p.x, 1.32) + 0.06);
+        const rOuter = Math.max(rInner + 0.08, profileRadiusAt(housingProfile, p.x, 1.76) - 0.07);
         const rWobble = clamp(p.rFrac + 0.06 * Math.sin(time * 2.4 + p.wobblePh), 0.12, 0.94);
         const r = rInner + rWobble * Math.max(0.08, rOuter - rInner);
 
@@ -2151,29 +3199,20 @@
       const regDef = REGION_DEFS[state.region] || REGION_DEFS.thorax_pa;
       const isSupineTech = (state.receptor === 'table' || (state.region !== 'thorax_lat' && state.clinicalScenario === 'err_supine'));
       const regShort = isSupineTech ? 'TÓRAX AP (DECÚBITO)' : (regDef?.short || regDef?.name || regDef?.label || 'Tórax PA');
-      const expSec = state.mas / ma;
-      const expMs = expSec * 1000;
-      const tSecFmt = expSec < 0.1 ? expSec.toFixed(3).replace('.', ',') : expSec.toFixed(2).replace('.', ',');
-      const tMsFmt = expMs < 10 ? expMs.toFixed(1).replace('.', ',') : Math.round(expMs).toString();
-      const masFmt = Number.isInteger(state.mas) ? state.mas.toFixed(1).replace('.', ',') : state.mas.toString().replace('.', ',');
 
-      $('kvpOut').textContent = state.kvp;
-      $('maOut').textContent = ma + ' mA';
+      if ($('kvpOut')) $('kvpOut').textContent = state.kvp;
+      if ($('maOut')) $('maOut').textContent = ma + ' mA';
       const maIdx = MA_STATIONS.indexOf(ma);
-      if (maIdx >= 0) $('maSlider').value = maIdx;
+      if (maIdx >= 0 && $('maSlider')) $('maSlider').value = maIdx;
       document.querySelectorAll('#maPills .ma-pill').forEach((b) => b.classList.toggle('active', +b.dataset.ma === ma));
 
-      $('masOut').textContent = state.mas + ' mAs';
-      $('masFormulaLive').innerHTML = `${ma} mA × ${tSecFmt} s (<b>${tMsFmt} ms</b>) = <b>${masFmt} mAs</b>`;
-      $('rMA').textContent = ma + ' mA';
-      $('rTime').textContent = tMsFmt + ' ms';
-      $('rHU').textContent = fmt(1.4 * state.kvp * state.mas) + ' HU';
-      $('focusOut').textContent = state.focus === 'fine' ? '0,6 mm (≤200 mA)' : '1,2 mm (300–600 mA)';
+      if ($('masOut')) $('masOut').textContent = state.mas + ' mAs';
+      if ($('focusOut')) $('focusOut').textContent = state.focus === 'fine' ? '0,6 mm (≤200 mA)' : '1,2 mm (300–600 mA)';
       document.querySelectorAll('#focusSeg button').forEach((b) => b.classList.toggle('active', b.dataset.focus === state.focus));
 
       // Resumo da técnica padrão da incidência no botão de preset
       const pTimeMs = Math.round((regDef.mas / regDef.ma) * 1000);
-      $('presetTechSummary').textContent = `${regDef.kvp}kV · ${regDef.ma}mA · ${regDef.mas}mAs (${pTimeMs}ms)`;
+      if ($('presetTechSummary')) $('presetTechSummary').textContent = `${regDef.kvp}kV · ${regDef.ma}mA · ${regDef.mas}mAs (${pTimeMs}ms)`;
       const isPresetMatch = (
         state.kvp === regDef.kvp &&
         state.ma === regDef.ma &&
@@ -2182,21 +3221,20 @@
         state.sid === regDef.sid &&
         state.receptor === regDef.receptor
       );
-      $('btnPresetTech').classList.toggle('active', isPresetMatch);
+      if ($('btnPresetTech')) $('btnPresetTech').classList.toggle('active', isPresetMatch);
 
       const fmtAng = Number.isInteger(state.tubeAngle) ? state.tubeAngle : state.tubeAngle.toFixed(1).replace('.', ',');
-      $('angleOut').textContent = (state.tubeAngle > 0 ? '+' : '') + fmtAng + '°';
-      $('tubePosOut').textContent = (state.tubePos > 0 ? '+' : '') + state.tubePos + ' cm';
-      $('sidOut').textContent = state.sid + ' cm';
-      $('colXOut').textContent = state.colX + ' cm';
-      $('colZOut').textContent = state.colZ + ' cm';
-      $('autoColOut').textContent = `${state.colX}×${state.colZ} cm`;
-      $('recOut').textContent = state.receptor === 'wall' ? 'Mural 90°' : 'Mesa 0°';
-      $('regOut').textContent = regShort;
+      if ($('angleOut')) $('angleOut').textContent = (state.tubeAngle > 0 ? '+' : '') + fmtAng + '°';
+      if ($('tubePosOut')) $('tubePosOut').textContent = (state.tubePos > 0 ? '+' : '') + state.tubePos + ' cm';
+      if ($('sidOut')) $('sidOut').textContent = state.sid + ' cm';
+      if ($('colXOut')) $('colXOut').textContent = state.colX + ' cm';
+      if ($('colZOut')) $('colZOut').textContent = state.colZ + ' cm';
+      if ($('autoColOut')) $('autoColOut').textContent = `${state.colX}×${state.colZ} cm`;
+      if ($('recOut')) $('recOut').textContent = state.receptor === 'wall' ? 'Mural 90°' : 'Mesa 0°';
+      if ($('regOut')) $('regOut').textContent = regShort;
 
       updateLockRCUI();
       phys.updateSpectrum();
-      phys.drawSpectrum();
       phys.updatePhysicsReport();
       phys.updatePreviewRadiograph();
     }
@@ -2248,9 +3286,6 @@
       tab.addEventListener('click', () => {
         document.querySelectorAll('#telemetryTabs .panel-tab').forEach((t) => t.classList.toggle('active', t === tab));
         document.querySelectorAll('#telemetry .tab-pane').forEach((p) => p.classList.toggle('active', p.id === tab.dataset.tab));
-        if (tab.dataset.tab === 'tabPhys') {
-          requestAnimationFrame(() => phys.drawSpectrum());
-        }
       });
     });
 
@@ -2302,6 +3337,7 @@
         state.tubePos = clamp(Math.round(state.buckyPos - state.sid * Math.tan(deltaRad)), -95, 95);
         $('tubePos').value = state.tubePos;
       }
+      updatePathologyInfoUI();
       updateTechnique();
       if (state.activeCam === 1 && engine3d.goCam) engine3d.goCam(1);
       const tMs = Math.round((state.mas / state.ma) * 1000);
@@ -2317,21 +3353,78 @@
 
     // Seletor Interativo: Simulador de Erros Clínicos (Modo Aula / Jornada)
     function syncScenarioButtonsForRegion() {
+      const btnStd = $('btnScenStd');
+      const btn1 = $('btnScenErr1');
       const btn2 = $('btnScenErr2');
       const btn3 = $('btnScenErr3');
-      if (state.region === 'thorax_lat') {
-        if (btn2) btn2.innerHTML = '❌ Erro 2: Perfil Direito / Rodado<small>Ortostase Direita + Obliquidade</small>';
-        if (btn3) btn3.innerHTML = '❌ Erro 3: Braços Soltos<small>Úmero Sobreposto no Perfil</small>';
-      } else {
-        if (btn2) btn2.innerHTML = '❌ Erro 2: Tórax AP Deitado<small>Mesa AP 100 cm · Expansão Visceral</small>';
-        if (btn3) btn3.innerHTML = '❌ Erro 3: Braços Soltos + Queixo Baixo<small>Escápulas nos Pulmões + Mento nos Ápices</small>';
+      if (btnStd) {
+        btnStd.innerHTML = state.region === 'thorax_lat'
+          ? '✅ Exame Padrão<small>2ª Inspiração · 180 cm · Braços Elevados</small>'
+          : '✅ Exame Padrão<small>2ª Inspiração · 180 cm · Ombros Rodados</small>';
+      }
+      if (btn1) {
+        btn1.innerHTML = state.region === 'thorax_lat'
+          ? '❌ Erro 1: Sem 2ª Inspiração<small>Expiração · 7–8 Costelas · Base Opaca</small>'
+          : '❌ Erro 1: Sem 2ª Insp. + Rotação<small>7-8 Costelas · Clavículas Desalinhadas</small>';
+      }
+      if (btn2) {
+        btn2.innerHTML = (state.region === 'thorax_lat' && state.receptor === 'wall')
+          ? '❌ Erro 2: Perfil Direito / Rodado<small>Ortostase Direita + Obliquidade</small>'
+          : '❌ Erro 2: Tórax AP Deitado<small>Mesa AP 100 cm · Expansão Visceral</small>';
+      }
+      if (btn3) {
+        btn3.innerHTML = state.region === 'thorax_lat'
+          ? '❌ Erro 3: Braços Soltos<small>Úmero Sobreposto no Perfil</small>'
+          : '❌ Erro 3: Braços Soltos + Queixo Baixo<small>Escápulas nos Pulmões + Mento nos Ápices</small>';
       }
     }
+
+    function updatePathologyInfoUI() {
+      const pat = normalizePathology(state.pathology);
+      state.pathology = pat;
+      const meta = PATHOLOGY_INFO[pat] || PATHOLOGY_INFO.normal;
+      const outEl = $('pathologyOut');
+      if (outEl) {
+        outEl.textContent = meta.badge;
+        outEl.style.color = meta.isPath ? 'var(--amber)' : 'var(--green)';
+      }
+      document.querySelectorAll('#pathologySeg button').forEach((btn) => {
+        const key = btn.dataset.pathology;
+        btn.classList.toggle('active-ok', key === pat && key === 'normal');
+        btn.classList.toggle('active-path', key === pat && key !== 'normal');
+      });
+      const infoEl = $('pathologyInfo');
+      if (infoEl) {
+        const isLatActive = (state.region === 'thorax_lat' && state.receptor === 'wall');
+        const headCls = meta.isPath ? 'pc-head warn' : 'pc-head ok';
+        const activeBlock = isLatActive
+          ? `<div class="pc-row"><span class="pc-label">Achados no Perfil (Ativo):</span> ${meta.lat}</div>
+             <div class="pc-row"><span class="pc-label">No Tórax PA:</span> ${meta.pa}</div>`
+          : `<div class="pc-row"><span class="pc-label">Achados no PA${state.receptor === 'table' ? ' / Decúbito' : ' (Ativo)'}:</span> ${meta.pa}</div>
+             <div class="pc-row"><span class="pc-label">No Perfil Esquerdo:</span> ${meta.lat}</div>`;
+        infoEl.innerHTML = `<div class="${headCls}">${meta.title}</div>${activeBlock}<div class="pc-row"><span class="pc-label">Conduta DR:</span> ${meta.conduct}</div>`;
+      }
+    }
+
+    function selectPathology(pat, quiet = false) {
+      const key = normalizePathology(pat);
+      state.pathology = key;
+      updatePathologyInfoUI();
+      updateTechnique();
+      if (!quiet) {
+        const meta = PATHOLOGY_INFO[key];
+        log(meta.logMsg, meta.isPath ? 'warn' : 'ok');
+      }
+    }
+    document.querySelectorAll('#pathologySeg button').forEach((b) => {
+      b.addEventListener('click', () => selectPathology(b.dataset.pathology));
+    });
 
     function updateScenarioBannerUI(scen) {
       scen = normalizeScenario(scen);
       state.clinicalScenario = scen;
       syncScenarioButtonsForRegion();
+      updatePathologyInfoUI();
 
       let meta = SCENARIO_INFO[scen];
       if (state.region === 'thorax_lat' && state.receptor === 'wall') {
@@ -2339,9 +3432,17 @@
           meta = {
             badge: 'Padrão · Perfil Esquerdo',
             isErr: false,
-            html: '<b>Exame Padrão — Perfil Esquerdo (Bontrager):</b> Ortostase lateral <b>ESQUERDA</b> obrigatória (lado esquerdo encostado no Bucky Mural para deixar o coração próximo ao receptor e evitar magnificação cardíaca), DFoFi 180 cm, braços elevados acima da cabeça, queixo erguido e apneia na 2ª inspiração profunda.',
+            html: '<b>Exame Padrão – Perfil Esquerdo (Bontrager):</b> Ortostase lateral <b>ESQUERDA</b> (lado esquerdo encostado no Bucky Mural para reduzir a DOR e a magnificação cardíaca, liberando o espaço retrocardíaco para patologias), plano mediossagital paralelo ao receptor, braços elevados acima da cabeça, queixo erguido, DFoFi 180 cm e apneia na 2ª inspiração profunda.',
             logMsg: 'Padrão Ouro Perfil Esquerdo ATIVADO: lado esquerdo encostado no Bucky Mural (DOFi cardíaca 6 cm) + braços elevados + 2ª inspiração.',
             logType: 'ok'
+          };
+        } else if (scen === 'err_exp') {
+          meta = {
+            badge: 'Erro 1 · Expiração',
+            isErr: true,
+            html: '<b>Erro 1 — Sem 2ª Inspiração (Expiração):</b> O diafragma sobe (apenas 7–8 costelas posteriores visíveis), ocorre <b>perda da radiotransparência da traqueia e brônquios</b> (sem coluna de ar escura), compressão das bases pulmonares (falsa congestão) e alargamento cardíaco.',
+            logMsg: 'ERRO 1 (Sem 2ª Inspiração): cúpulas diafragmáticas elevadas (7–8 costelas), perda da radiotransparência traqueobrônquica e bases hipoventiladas.',
+            logType: 'warn'
           };
         } else if (scen === 'err_supine') {
           meta = {
@@ -2428,6 +3529,8 @@
     function setReceptorUI(rec) {
       state.receptor = rec;
       document.querySelectorAll('#receptorSeg button').forEach((b) => b.classList.toggle('active', b.dataset.receptor === rec));
+      syncScenarioButtonsForRegion();
+      updatePathologyInfoUI();
     }
     document.querySelectorAll('#receptorSeg button').forEach((b) => b.addEventListener('click', () => {
       const rec = b.dataset.receptor;
@@ -2624,6 +3727,9 @@
           if (p >= 1) {
             $('expBar').style.width = '0%';
             state.heat = Math.min(HEAT_CAP, state.heat + state.expHU);
+            const hT2D = state.heat / HEAT_CAP;
+            if ($('heatBar')) $('heatBar').style.width = (hT2D * 100).toFixed(1) + '%';
+            if ($('heatOut')) $('heatOut').textContent = `${(hT2D * 100).toFixed(1).replace('.', ',')} % · ${fmt(state.heat)} HU`;
             endExposure();
           } else {
             requestAnimationFrame(step2D);
@@ -2701,13 +3807,13 @@
       setLiteMode(true, true);
     }
     setMobileTab('console');
+    updatePathologyInfoUI();
     updateTechnique();
     $('clock').textContent = new Date().toLocaleTimeString('pt-BR');
     setInterval(() => {
-      if (!engine3d.ready) $('clock').textContent = new Date().toLocaleTimeString('pt-BR');
+      if (!engine3d.ready && $('clock')) $('clock').textContent = new Date().toLocaleTimeString('pt-BR');
     }, 1000);
-    document.fonts?.ready.then(() => phys.drawSpectrum());
-    log('Interface, Prévia Radiográfica 2D e Espectro prontos.');
+    log('Interface e Prévia Radiográfica 2D prontas.');
     if (state.ecoMode) {
       log('Eco GPU Mobile ativado automaticamente (≤ 900px / Touch): sem Bloom e PixelRatio ≤ 1,25 (60 FPS estáveis)', 'ok');
     }
@@ -2759,15 +3865,16 @@
         const {
           renderer, labelRenderer, scene, camera, controls, composer, M, labels,
           headAssembly, spin, filaments, housingFrontWall, housingRingFrontMat,
+          focalSpotHolder, focalSpotMesh, focalSpotMat,
           bellowsAccordionGrp, bellowsCap, bellowsMat, BELLOWS_BASE_LEN,
           colShuttersX, colShuttersZ, apUp, apLo, colFieldGroup, colProjGroup, colSkinProjGroup,
           rcLaserLine, rcSpotGroup, beamCone, beamLine, beamLineMat, focalGlow, focalLight, filamentLight,
           tableBuckyTrayGroup, wbReceptorGroup, strips, wbStrips, sidTableLine, sidTableTopTick,
           sidTableBotTick, sidWallLine, sidWallLeftTick, sidTableLabelObj,
-          sidWallLabelObj, rcLabelObj, detTex, patient, bodyPostureGroup, headCervicalGroup,
-          leftArmFullGroup, rightArmFullGroup, leftElbowGroup, rightElbowGroup, leftScapGroup,
+          sidWallLabelObj, rcLabelObj, detTex, patient, bodyPostureGroup, headCervicalGroup, cervicalVerts,
+          leftArmFullGroup, rightArmFullGroup, leftElbowGroup, rightElbowGroup, leftHandGroup, rightHandGroup, leftScapGroup,
           rightScapGroup, leftScapSurfaceMark, rightScapSurfaceMark, backLandmarksGroup,
-          rightDiaphragm, leftDiaphragm, leftLungMesh, rightLungMesh, heartMesh, t7TargetRing,
+          rightDiaphragm, leftDiaphragm, leftLungMesh, rightLungMesh, pneumoniaLobeMesh, heartMesh, t7TargetRing,
           atomsGroup, atomModels, standColumnGroup, standArmGroup
         } = _3d;
         const { emitElectron, updateElectrons, updatePhotons, updateSecondaries, updateCloud, updateFlashes, updateOilConvection } = _simP;
@@ -2813,23 +3920,30 @@
 
         /* ============================ CÂMERAS ============================ */
     const camPresets = [
-      { pos: new THREE.Vector3(-0.20, 5.14, 1.38), target: new THREE.Vector3(-0.20, 5.04, 0), title: 'Câmera 1 · Interior da Ampola (Corte Técnico 85% Transparente)',
-        text: 'A câmera aproxima do <b>Cabeçote Blindado (~45 cm)</b> e torna sua parede frontal <b>85% transparente em corte técnico</b>: no <b>1º Estágio (Prep)</b>, o <b>filamento de tungstênio</b> brilha em laranja e forma a nuvem de <b>carga espacial</b> represada pela <b>capa focalizadora de níquel</b> (elétrons ∝ <b>mAs</b>). No <b>2º Estágio (Disparo)</b>, a d.d.p. (<b>kVp</b>) acelera os elétrons contra a <b>pista de tungstênio</b>: ~99% vira <b>calor</b> (banho de <b>Óleo Mineral</b> + <b>Fole de Expansão</b>) e ~1% gera o feixe cônico de raios X.' },
+      { pos: new THREE.Vector3(0.14, 4.88, 2.55), target: new THREE.Vector3(0.14, 4.84, 0), title: 'Câmera 1 · Interior da Ampola (Corte Técnico 85% Transparente)',
+        text: 'A câmera aproxima da ampola compacta de <b>ânodo giratório (Bushong Fig. 7.10B)</b> em <b>corte técnico</b>: no <b>1º Estágio (Prep)</b>, o <b>filamento de tungstênio</b> brilha em laranja e forma a nuvem de <b>carga espacial</b> represada pela <b>capa focalizadora de níquel</b> (elétrons ∝ <b>mAs</b>). No <b>2º Estágio (Disparo)</b>, a d.d.p. (<b>kVp</b>) acelera os elétrons contra a <b>pista de tungstênio</b>: ~99% vira <b>calor</b> (banho de <b>Óleo Mineral</b> + <b>Fole de Expansão</b>) e ~1% gera o feixe cônico de raios X.' },
       { pos: new THREE.Vector3(6.2, 3.9, 2.95), target: new THREE.Vector3(8.5, 3.8, 0), title: 'Câmera 2 · Tórax no Bucky Mural (PA / Perfil Esquerdo · Bontrager Cap. 2)',
         text: 'Visualize o posicionamento real: em <b>Tórax PA</b>, a parte anterior do peito encosta no <b>Bucky Mural</b> com escápulas abduzidas; em <b>Tórax Perfil Esquerdo</b>, o lado esquerdo encosta no mural (reduzindo ampliação cardíaca) e os <b>braços sobem acima da cabeça</b>. Acompanhe <b>Transmissão (Azul)</b>, <b>Fotoelétrico (Dourado)</b> e <b>Compton (Vermelho)</b> barrado pela <b>Grade 10:1</b>.' },
       { pos: new THREE.Vector3(3.8, 3.7, 15.2), target: new THREE.Vector3(2.2, 1.4, 0), title: 'Câmera 3 · Visão Geral da Sala de Radiologia (Tórax PA e Perfil Esquerdo · 180 cm)',
-        text: 'Simulador focado nas incidências de rotina do <b>Tórax (Bontrager Cap. 2)</b>: alterne entre <b>Tórax PA (115 kVp · 4 mAs · 35×43 cm)</b> e <b>Tórax Perfil Esquerdo (120 kVp · 10 mAs · 28×43 cm)</b>, centralizados em <b>T7</b> a <b>180 cm DFoFi</b> no <b>Bucky Mural (90°)</b> e teste cenários de erro clínicos em tempo real.' },
+        text: 'Simulador focado nas incidências de rotina do <b>Tórax (Bontrager Cap. 2)</b>: alterne entre <b>Tórax PA (115 kVp · 4 mAs · 35×43 cm)</b> e <b>Tórax Perfil Esquerdo (125 kVp · 8 mAs · 28×43 cm)</b>, centralizados em <b>T7</b> a <b>180 cm DFoFi</b> no <b>Bucky Mural (90°)</b> e teste cenários de erro clínicos em tempo real.' },
     ];
     let camAnim = null;
     function goCam(i) {
       state.activeCam = i;
       const c = camPresets[i];
       if (i === 0) {
-        // Acompanha dinamicamente a posição atual do cabeçote blindado (FS)
-        camAnim = {
-          pos: new THREE.Vector3(FS.x - 0.18, FS.y + 0.14, 1.38),
-          target: new THREE.Vector3(FS.x - 0.18, FS.y + 0.04, 0)
-        };
+        // Acompanha dinamicamente a posição atual da ampola compacta sem cortar o fole, o colimador ou os rótulos
+        if (state.receptor === 'wall') {
+          camAnim = {
+            pos: new THREE.Vector3(FS.x + 0.14, FS.y - 0.02, 2.55),
+            target: new THREE.Vector3(FS.x + 0.14, FS.y - 0.06, 0)
+          };
+        } else {
+          camAnim = {
+            pos: new THREE.Vector3(FS.x + 0.02, FS.y - 0.02, 2.45),
+            target: new THREE.Vector3(FS.x + 0.02, FS.y - 0.06, 0)
+          };
+        }
       } else if (i === 1) {
         // Acompanha dinamicamente o Tórax em T7 no paciente de 1,72 m (Bucky Mural ou Mesa)
         const def = REGION_DEFS[state.region] || REGION_DEFS.thorax_pa;
@@ -2883,14 +3997,17 @@
       const rad = degToRad(state.currentAngle);
       headAssembly.rotation.z = rad;
 
-      // Move fisicamente os pares de lâminas de chumbo (jx e jz) dentro do colimador proporcionalmente a colX e colZ
-      const colScaleX = clamp(state.currentColX / 43, 8 / 43, 1.0);
-      const colScaleZ = clamp(state.currentColZ / 43, 8 / 43, 1.0);
+      // Move fisicamente os pares de lâminas de chumbo (jx e jz) dentro do colimador (inverte X/Z no Bucky Mural +90°)
+      const colScaleXRaw = clamp(state.currentColX / 43, 8 / 43, 1.0);
+      const colScaleZRaw = clamp(state.currentColZ / 43, 8 / 43, 1.0);
+      const isWallCol = state.receptor === 'wall';
+      const colScaleX = isWallCol ? colScaleZRaw : colScaleXRaw;
+      const colScaleZ = isWallCol ? colScaleXRaw : colScaleZRaw;
       for (const jx of colShuttersX) {
-        jx.position.x = jx.userData.sign * (apUp * colScaleX + 0.09);
+        jx.position.x = jx.userData.sign * (apUp * colScaleX + 0.075);
       }
       for (const jz of colShuttersZ) {
-        jz.position.z = jz.userData.sign * (apLo * colScaleZ + 0.09);
+        jz.position.z = jz.userData.sign * (apLo * colScaleZ + 0.075);
       }
 
       const sidUnits = state.currentSid / SCENE_CM_PER_UNIT;        // 5.0 unid. (100 cm) a 9.0 unid. (180 cm)
@@ -2928,7 +4045,15 @@
       // - Em 'Bucky Mural (Horiz. 90°)': em pé (ortostático, eixo vertical Y, pés apoiados na plataforma da base) encostado na frente do Bucky Mural
       const isWall = state.receptor === 'wall';
       const isLat = state.region === 'thorax_lat';
-      const patTargetX = isWall ? (isLat ? WALL_DET_X - 0.64 : WALL_DET_X - PATIENT.hy - 0.04) : 0;
+      const scen = state.clinicalScenario || 'standard';
+      const isScapErr = (scen === 'err_scap' || scen === 'err_arms');
+      const isExpErr3D = (scen === 'err_exp' || scen === 'err_expiration');
+      const isPaRot3D = (isWall && !isLat && isExpErr3D);
+      const isLatRot3D = (isWall && isLat && (scen === 'err_supine' || scen === 'err_lat_rot'));
+      const isPoorInsp3D = (isExpErr3D || !isWall || (!isLat && scen === 'err_supine'));
+
+      // Compensa levemente a posição horizontal no Bucky Mural durante a rotação PA (~14°) para evitar clipping do ombro/tórax na grade
+      const patTargetX = isWall ? (isLat ? WALL_DET_X - 0.64 : WALL_DET_X - PATIENT.hy - 0.04 - (isPaRot3D ? 0.18 : 0)) : 0;
       const patTargetY = isWall ? PAT_STAND_CY : PATIENT.cy;
       const patTargetRotZ = isWall ? (Math.PI / 2) : 0;
       patient.position.x += (patTargetX - patient.position.x) * mechLerp;
@@ -2937,47 +4062,69 @@
 
       // Postura Torácica Real no Bucky Mural e Cenários de Erro (Bontrager Cap. 2):
       // - Tórax PA: peito encostado no Bucky Mural (+X) e costas (T7 / escápulas) voltadas para o tubo (-X)
-      // - Tórax PA Padrão/Expiração: ombros rodados à frente, úmeros abduzidos (~45°) e cotovelos fletidos (~90°) com mãos no quadril
+      // - Erro 1 no PA: expiração + rotação axial (~14°) afastando um hemitórax do mural
       // - Erro 3 (Braços Soltos): braços pendentes ao longo do tronco e escápulas sobrepostas medialmente
       // - Tórax Perfil Esquerdo: lado esquerdo no Bucky Mural e braços elevados acima da cabeça
-      const scen = state.clinicalScenario || 'standard';
-      const isScapErr = (scen === 'err_scap' || scen === 'err_arms');
-      const isExpErr3D = (scen === 'err_exp' || scen === 'err_expiration');
-      const isLatRot3D = (isWall && isLat && (scen === 'err_supine' || scen === 'err_lat_rot'));
-      const isPoorInsp3D = (isExpErr3D || !isWall || (!isLat && scen === 'err_supine'));
-
-      // Em Tórax Perfil Esquerdo (Padrão/Erro 1/Erro 3), gira o tronco em +90° (olhando para +Z, lado esquerdo com coração no Mural);
-      // em Erro 2 (Perfil Direito / Rodado), gira 180° + 16° (olhando para -Z, lado direito no Mural e coração longe do detector!)
       const latObliqRad = isLatRot3D ? degToRad(16) : 0;
+      const paRotRad = isPaRot3D ? degToRad(14) : 0;
       const targetBodyRotX = isWall
-        ? (isLat ? (isLatRot3D ? (-Math.PI / 2 + latObliqRad) : (Math.PI / 2)) : Math.PI)
+        ? (isLat ? (isLatRot3D ? (-Math.PI / 2 + latObliqRad) : (Math.PI / 2)) : (Math.PI + paRotRad))
         : 0;
       bodyPostureGroup.rotation.x += (targetBodyRotX - bodyPostureGroup.rotation.x) * mechLerp;
 
       if (headCervicalGroup) {
         const isChinDown = isWall && !isLat && isScapErr;
-        const tgtHeadRotZ = isChinDown ? 0.45 : 0;
-        const tgtHeadX = isChinDown ? 3.12 : 3.22;
-        const tgtHeadY = isChinDown ? 0.02 : -0.02;
-        headCervicalGroup.rotation.z += (tgtHeadRotZ - headCervicalGroup.rotation.z) * mechLerp;
-        headCervicalGroup.position.x += (tgtHeadX - headCervicalGroup.position.x) * mechLerp;
-        headCervicalGroup.position.y += (tgtHeadY - headCervicalGroup.position.y) * mechLerp;
+        const tgtFlex = isChinDown ? 1.0 : 0.0;
+        const curChinFlex = (headCervicalGroup.userData.chinFlex ?? 0) + (tgtFlex - (headCervicalGroup.userData.chinFlex ?? 0)) * mechLerp;
+        headCervicalGroup.userData.chinFlex = curChinFlex;
+
+        if (cervicalVerts && cervicalVerts.length === 7) {
+          // Cadeia cinemática cervical ancorada em C7 (índice 6): flexão anterior progressiva C6 → C1
+          const c7 = cervicalVerts[6];
+          let px = c7.userData.baseX, py = c7.userData.baseY, cumAngle = 0;
+          const ds = 0.101;
+          const segAngle = curChinFlex * 0.055;
+          c7.position.set(px, py, 0);
+          c7.rotation.z = 0;
+          for (let i = 5; i >= 0; i--) {
+            cumAngle += segAngle;
+            px += ds * Math.cos(cumAngle);
+            py += ds * Math.sin(cumAngle);
+            cervicalVerts[i].position.set(px, py, 0);
+            cervicalVerts[i].rotation.z = cumAngle;
+          }
+          // Pivô atlanto-occipital do crânio acoplado continuamente ao topo de C1 (sem fenda nem salto)
+          const c1TopX = px + 0.025 * Math.cos(cumAngle);
+          const c1TopY = py + 0.025 * Math.sin(cumAngle);
+          headCervicalGroup.position.set(c1TopX, c1TopY, 0);
+          headCervicalGroup.rotation.z = cumAngle + curChinFlex * 0.18;
+        } else {
+          headCervicalGroup.rotation.z = curChinFlex * 0.42;
+        }
       }
 
       if (leftArmFullGroup && rightArmFullGroup && leftElbowGroup && rightElbowGroup) {
+        const isPAStd = isWall && !isLat && !isScapErr;
         let tgtArmY = 0, tgtArmZ = 0, tgtElbY = 0, tgtElbZ = 0;
+        let tgtShX = 2.64, tgtShY = -0.02;
+        let tgtHandRotX = 0, tgtHandRotY = 0;
         if (isWall && isLat && !isScapErr) {
           // Perfil Esquerdo Padrão: braços elevados acima da cabeça
           tgtArmZ = -2.65;
           tgtArmY = -0.14;
           tgtElbZ = -0.55;
           tgtElbY = -0.35;
-        } else if (isWall && !isLat && !isScapErr) {
-          // Tórax PA (Bontrager): ombros projetados para frente (+y), úmeros abduzidos obliquamente e cotovelos fletidos (~90°) c/ dorso das mãos no quadril
-          tgtArmZ = -0.26;
-          tgtArmY = 0.50;
-          tgtElbZ = 0.46;
-          tgtElbY = -1.18;
+        } else if (isPAStd) {
+          // Tórax PA Padrão (Bontrager): ombros abaixados e rodados à frente, cotovelos parcialmente fletidos e projetados adiante,
+          // dorso das mãos apoiado na região inferior dos quadris com palmas voltadas para fora
+          tgtShX = 2.56;
+          tgtShY = 0.09;
+          tgtArmZ = -0.34;
+          tgtArmY = 0.26;
+          tgtElbZ = 0.80;
+          tgtElbY = -0.66;
+          tgtHandRotX = -Math.PI / 2;
+          tgtHandRotY = -0.15;
         } else if (!isWall) {
           // Deitado na Mesa Bucky: braços estendidos ao lado do corpo
           tgtArmZ = 0.0;
@@ -2991,6 +4138,11 @@
           tgtElbZ = 0.0;
           tgtElbY = 0.0;
         }
+        leftArmFullGroup.position.x += (tgtShX - leftArmFullGroup.position.x) * mechLerp;
+        rightArmFullGroup.position.x += (tgtShX - rightArmFullGroup.position.x) * mechLerp;
+        leftArmFullGroup.position.y += (tgtShY - leftArmFullGroup.position.y) * mechLerp;
+        rightArmFullGroup.position.y += (tgtShY - rightArmFullGroup.position.y) * mechLerp;
+
         leftArmFullGroup.rotation.z += (tgtArmZ - leftArmFullGroup.rotation.z) * mechLerp;
         rightArmFullGroup.rotation.z += (tgtArmZ - rightArmFullGroup.rotation.z) * mechLerp;
         leftArmFullGroup.rotation.y += (-tgtArmY - leftArmFullGroup.rotation.y) * mechLerp;
@@ -3000,11 +4152,22 @@
         rightElbowGroup.rotation.z += (tgtElbZ - rightElbowGroup.rotation.z) * mechLerp;
         leftElbowGroup.rotation.y += (-tgtElbY - leftElbowGroup.rotation.y) * mechLerp;
         rightElbowGroup.rotation.y += (tgtElbY - rightElbowGroup.rotation.y) * mechLerp;
+
+        if (leftHandGroup && rightHandGroup) {
+          leftHandGroup.rotation.x += (-tgtHandRotX - leftHandGroup.rotation.x) * mechLerp;
+          rightHandGroup.rotation.x += (tgtHandRotX - rightHandGroup.rotation.x) * mechLerp;
+          leftHandGroup.rotation.y += (-tgtHandRotY - leftHandGroup.rotation.y) * mechLerp;
+          rightHandGroup.rotation.y += (tgtHandRotY - rightHandGroup.rotation.y) * mechLerp;
+        }
       }
 
       if (leftScapGroup && rightScapGroup) {
-        const scapAbduct = (isWall && !isLat && !isScapErr) ? 0.65 : 0.46;
-        const scapRotY = (isWall && !isLat && !isScapErr) ? 0.24 : 0.0;
+        const isPAStdScap = isWall && !isLat && !isScapErr;
+        const scapAbduct = isPAStdScap ? 0.68 : 0.46;
+        const scapRotY = isPAStdScap ? 0.28 : 0.0;
+        const scapX = isPAStdScap ? 2.37 : 2.42;
+        leftScapGroup.position.x += (scapX - leftScapGroup.position.x) * mechLerp;
+        rightScapGroup.position.x += (scapX - rightScapGroup.position.x) * mechLerp;
         leftScapGroup.position.z += (-scapAbduct - leftScapGroup.position.z) * mechLerp;
         rightScapGroup.position.z += (scapAbduct - rightScapGroup.position.z) * mechLerp;
         leftScapGroup.rotation.y += (-scapRotY - leftScapGroup.rotation.y) * mechLerp;
@@ -3024,10 +4187,30 @@
       rightDiaphragm.position.x += ((1.62 + diaRise3D) - rightDiaphragm.position.x) * mechLerp;
       leftDiaphragm.position.x += ((1.56 + diaRise3D) - leftDiaphragm.position.x) * mechLerp;
       if (leftLungMesh && rightLungMesh) {
+        const isPneu3D = state.pathology === 'pneumonia';
         leftLungMesh.scale.x += (lungScaleX3D - leftLungMesh.scale.x) * mechLerp;
-        rightLungMesh.scale.x += (lungScaleX3D - rightLungMesh.scale.x) * mechLerp;
         leftLungMesh.position.x += (lungPosX3D - leftLungMesh.position.x) * mechLerp;
+        rightLungMesh.scale.x += (lungScaleX3D - rightLungMesh.scale.x) * mechLerp;
+        rightLungMesh.scale.y += (1.0 - rightLungMesh.scale.y) * mechLerp;
+        rightLungMesh.scale.z += (1.0 - rightLungMesh.scale.z) * mechLerp;
         rightLungMesh.position.x += (lungPosX3D - rightLungMesh.position.x) * mechLerp;
+        rightLungMesh.position.z += (-0.31 - rightLungMesh.position.z) * mechLerp;
+        if (pneumoniaLobeMesh) {
+          if (isPneu3D) {
+            pneumoniaLobeMesh.visible = true;
+            const tgtPneuSX = 0.68, tgtPneuSY = 0.68, tgtPneuSZ = 0.62;
+            const tgtPneuPX = -0.13, tgtPneuPY = -0.012, tgtPneuPZ = 0.032;
+            pneumoniaLobeMesh.scale.x += (tgtPneuSX - pneumoniaLobeMesh.scale.x) * mechLerp;
+            pneumoniaLobeMesh.scale.y += (tgtPneuSY - pneumoniaLobeMesh.scale.y) * mechLerp;
+            pneumoniaLobeMesh.scale.z += (tgtPneuSZ - pneumoniaLobeMesh.scale.z) * mechLerp;
+            pneumoniaLobeMesh.position.x += (tgtPneuPX - pneumoniaLobeMesh.position.x) * mechLerp;
+            pneumoniaLobeMesh.position.y += (tgtPneuPY - pneumoniaLobeMesh.position.y) * mechLerp;
+            pneumoniaLobeMesh.position.z += (tgtPneuPZ - pneumoniaLobeMesh.position.z) * mechLerp;
+            pneumoniaLobeMesh.material.opacity += (0.20 - pneumoniaLobeMesh.material.opacity) * mechLerp;
+          } else {
+            pneumoniaLobeMesh.visible = false;
+          }
+        }
       }
       heartMesh.scale.z += (heartScaleZ3D - heartMesh.scale.z) * mechLerp;
       t7TargetRing.rotation.x += rdt * 1.1;
@@ -3051,14 +4234,14 @@
 
       // Atualiza a linha tracejada laser ciano do Raio Central (RC) e o retículo luminoso no receptor
       const rcPosAttr = rcLaserLine.geometry.attributes.position;
-      rcPosAttr.setXYZ(0, 0, -0.35, 0);
+      rcPosAttr.setXYZ(0, 0, -0.22, 0);
       rcPosAttr.setXYZ(1, 0, -rcDist, 0);
       rcPosAttr.needsUpdate = true;
       rcLaserLine.computeLineDistances();
       rcSpotGroup.position.set(0, -rcDist + 0.012, 0);
 
       // Atualiza a pirâmide translúcida do Campo de Colimação, o cone de exposição (beamCone) e os retângulos iluminados em X (colX/43) e Z (colZ/43)
-      const coneStart = 0.68;
+      const coneStart = 0.56;
       const coneH = Math.max(0.5, rcDist - coneStart);
       const coneSpread = clamp(rcDist / SID_TABLE_UNITS, 0.55, 1.55);
       const spreadX = coneSpread * colScaleX;
@@ -3161,16 +4344,25 @@
       spin.rotation.x -= state.rotor * 12 * dt;
       for (const key of ['fine', 'coarse']) {
         const f = filaments[key], active = key === state.focus;
-        const h = active ? state.filament : 0.05;
+        const h = active ? state.filament : 0.02;
         // Filamento com brilho laranja/avermelhado localizado e nítido (emissiveIntensity <= 1.2)
         f.mat.emissiveIntensity = Math.min(1.2, Math.pow(clamp(h, 0, 1), 1.6) * 1.2);
         f.mat.emissive.setHSL(0.038 + 0.024 * h, 1, 0.44);
       }
       filaments[state.focus].coil.getWorldPosition(_a);
-      filamentLight.position.copy(_a).add(new THREE.Vector3(0.04, 0, 0.05));
+      filamentLight.position.set(_a.x + 0.04, _a.y, _a.z + 0.05);
       filamentLight.intensity = state.filament * state.filament * 0.55;
 
-      // Brilho térmico laranja/avermelhado localizado na pista de tungstênio e na base/rotor de cobre (emissiveIntensity <= 1.2)
+      // Brilho térmico e deslocamento do ponto focal sobre o chanfro entre Foco Fino (0,6 mm) e Foco Grosso (1,2 mm)
+      const foSpot = focusTargetOffset();
+      const bevelSlope = ANODE_BEVEL / ANODE_R;
+      focalSpotHolder.position.set(foSpot.r * bevelSlope - 0.015, -foSpot.r, 0);
+      const isFineFocus = state.focus === 'fine';
+      focalSpotMesh.scale.set(0.28, isFineFocus ? 0.52 : 1.02, isFineFocus ? 0.62 : 1.18);
+      focalSpotMat.opacity = clamp((state.filament > 0.25 ? 0.24 : 0.08) + state.impactGlow * 0.72, 0.08, 0.96);
+      _v.set(foSpot.dx * TUBE_SCALE, foSpot.dy * TUBE_SCALE, 0).applyMatrix4(headAssembly.matrixWorld);
+      focalLight.position.copy(_v);
+
       const hT = state.heat / HEAT_CAP;
       const imp = state.impactGlow;
       const thermalLevel = clamp(hT + imp * 0.85, 0, 1);
@@ -3200,18 +4392,19 @@
       // Fole de Expansão do Óleo: comprime/dilata fisicamente conforme a temperatura do óleo sobe (28 °C → 80 °C)
       const bellowsComp = 1.0 - 0.44 * oilHeatNorm; // comprime a sanfona absorvendo a expansão volumétrica do óleo quente
       bellowsAccordionGrp.scale.set(bellowsComp, 1.0 + 0.10 * oilHeatNorm, 1.0 + 0.10 * oilHeatNorm);
-      bellowsCap.position.x = -0.52 + BELLOWS_BASE_LEN * bellowsComp;
+      bellowsCap.position.x = -0.30 + BELLOWS_BASE_LEN * bellowsComp;
       bellowsMat.emissiveIntensity = 0.15 + 0.45 * oilHeatNorm;
 
       const ex = state.phase === 'exposing';
       const flick = ex ? 0.88 + 0.12 * Math.sin(time * 60) : 0;
       const fsScale = (state.focus === 'fine' ? 0.22 : 0.36) * TUBE_SCALE * 1.4;
+      focalGlow.position.set(foSpot.dx * TUBE_SCALE, foSpot.dy * TUBE_SCALE, 0);
       focalGlow.material.opacity += ((ex ? 0.55 : 0) - focalGlow.material.opacity) * (1 - Math.exp(-rdt * 12));
       focalGlow.scale.setScalar(fsScale * (0.92 + 0.16 * flick));
-      focalLight.intensity = focalGlow.material.opacity * 0.85;
+      focalLight.intensity = Math.max(0.08, focalGlow.material.opacity * 0.85 + state.impactGlow * 0.75);
       beamCone.material.opacity += ((ex ? 0.04 + 0.03 * (state.kvp / 125) : 0) - beamCone.material.opacity) * (1 - Math.exp(-rdt * 8));
       // linha do feixe de elétrons escalada dentro da ampola (rotaciona junto com headAssembly)
-      _b.set(-0.02 * TUBE_SCALE, 0, 0).applyQuaternion(headAssembly.quaternion).add(FS);
+      _b.set((foSpot.dx - 0.02) * TUBE_SCALE, foSpot.dy * TUBE_SCALE, 0).applyQuaternion(headAssembly.quaternion).add(FS);
       beamLine.position.lerpVectors(_a, _b, 0.5);
       beamLine.scale.set(1, _a.distanceTo(_b), 1);
       beamLine.quaternion.setFromUnitVectors(UP, _v.subVectors(_b, _a).normalize());
@@ -3237,45 +4430,24 @@
       hudTimer += rdt;
       if (hudTimer > 0.1) {
         hudTimer = 0;
-        $('prepBar').style.width = (state.phase === 'standby' ? 0 : clamp(Math.min(state.filament / state.filamentTarget, state.rotor), 0, 1) * 100) + '%';
-        $('heatBar').style.width = (hT * 100).toFixed(1) + '%';
-        $('heatOut').textContent = `${(hT * 100).toFixed(1).replace('.', ',')} % · ${fmt(state.heat)} HU`;
-        $('rpm').textContent = fmt(state.rotor * 3400);
-        $('filT').textContent = fmt(1300 + 1300 * state.filament);
+        if ($('prepBar')) $('prepBar').style.width = (state.phase === 'standby' ? 0 : clamp(Math.min(state.filament / state.filamentTarget, state.rotor), 0, 1) * 100) + '%';
+        if ($('heatBar')) $('heatBar').style.width = (hT * 100).toFixed(1) + '%';
+        if ($('heatOut')) $('heatOut').textContent = `${(hT * 100).toFixed(1).replace('.', ',')} % · ${fmt(state.heat)} HU`;
+        if ($('rpm')) $('rpm').textContent = fmt(state.rotor * 3400);
+        if ($('filT')) $('filT').textContent = fmt(1300 + 1300 * state.filament);
         const oilTempEl = $('oilTempOut');
         const oilDeg = Math.round(state.oilTemp);
-        oilTempEl.textContent = `${oilDeg} °C / 80 °C`;
-        oilTempEl.style.color = oilDeg >= 68 ? 'var(--red)' : (oilDeg >= 45 ? '#ff7b00' : 'var(--amber)');
+        if (oilTempEl) {
+          oilTempEl.textContent = `${oilDeg} °C / 80 °C`;
+          oilTempEl.style.color = oilDeg >= 68 ? 'var(--red)' : (oilDeg >= 45 ? '#ff7b00' : 'var(--amber)');
+        }
         const bellowsPct = Math.round(oilHeatNorm * 100);
         const bellowsEl = $('bellowsOut');
-        bellowsEl.textContent = bellowsPct > 4 ? `Comprimido (${bellowsPct}%)` : `Normal (${bellowsPct}%)`;
-        bellowsEl.style.color = bellowsPct >= 65 ? 'var(--red)' : (bellowsPct >= 25 ? 'var(--amber)' : 'var(--cyan)');
-        const s = state.stats;
-        const em = s.emitted;
-        const fl = s.filtered;
-        const pe = s.pe;
-        const gr = s.grid;
-        const dtCnt = s.detected;
-        const pct = (v) => (em > 0 ? (v / em) * 100 : 0);
-        const pFL = pct(fl), pPE_mc = pct(pe), pGR = pct(gr), pDT = pct(dtCnt), pESC = Math.max(0, 100 - (pFL + pPE_mc + pGR + pDT));
-        const fmtPct = (v) => v.toFixed(1).replace('.', ',') + '%';
-        $('sEmit').textContent = em > 0 ? `100% (${fmt(em)})` : '0% (0)';
-        $('sFL').textContent = fmtPct(pFL);
-        $('sPE').textContent = fmtPct(pPE_mc);
-        $('sGR').textContent = fmtPct(pGR);
-        $('sCO').textContent = fmtPct(em > 0 ? pESC : 0);
-        $('sDT').textContent = fmtPct(pDT);
-        $('barStackFL').style.width = pFL + '%';
-        $('barStackPE').style.width = pPE_mc + '%';
-        $('barStackGR').style.width = pGR + '%';
-        $('barStackCO').style.width = (em > 0 ? pESC : 0) + '%';
-        $('barStackDT').style.width = pDT + '%';
-        const tot = s.pe + s.compton;
-        const pPE = tot ? s.pe / tot * 100 : 0, pCO = tot ? 100 - pPE : 0;
-        $('ratioPE').style.width = pPE + '%'; $('ratioCO').style.width = pCO + '%';
-        $('pctPE').textContent = pPE.toFixed(0) + '%'; $('pctCO').textContent = pCO.toFixed(0) + '%';
-        $('peBone').textContent = s.pe ? `PE no osso: ${Math.round(100 * s.peBone / s.pe)}%` : 'PE no osso: --';
-        $('clock').textContent = new Date().toLocaleTimeString('pt-BR');
+        if (bellowsEl) {
+          bellowsEl.textContent = bellowsPct > 4 ? `Comprimido (${bellowsPct}%)` : `Normal (${bellowsPct}%)`;
+          bellowsEl.style.color = bellowsPct >= 65 ? 'var(--red)' : (bellowsPct >= 25 ? 'var(--amber)' : 'var(--cyan)');
+        }
+        if ($('clock')) $('clock').textContent = new Date().toLocaleTimeString('pt-BR');
       }
     }
 
@@ -3321,6 +4493,8 @@
         engine3d.wbStrips = wbStrips;
         engine3d.atomsGroup = atomsGroup;
         engine3d.goCam = goCam;
+        engine3d.camera = camera;
+        engine3d.controls = controls;
         engine3d.syncLabelVisibility = syncLabelVisibility;
         engine3d.applyLiteMode = () => {
           renderer.setPixelRatio(state.liteMode ? Math.min(window.devicePixelRatio, 1.25) : Math.min(window.devicePixelRatio, 2));

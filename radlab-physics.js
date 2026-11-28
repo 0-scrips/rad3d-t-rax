@@ -6,9 +6,9 @@
   'use strict';
 
   const SCENE_CM_PER_UNIT = 20;             // 1 unidade 3D = 20 cm reais (5,0 unid. = 100 cm; 9,0 unid. = 180 cm)
-  const TUBE_SCALE = 0.26;                  // fator de escala real da ampola/cabeçote (~45 cm de comprimento = 2,25 unid.)
+  const TUBE_SCALE = 0.21;                  // escala compacta e proporcional ao paciente de 1,72 m (Bushong Fig. 7.3 / 7.10B)
   const ANODE_X = 1.6;                      // face frontal do ânodo (coord. local da ampola)
-  const ANODE_R = 1.1, ANODE_BEVEL = 0.25;  // raio do disco e "queda" do bisel (~12,8° de ângulo anódico)
+  const ANODE_R = 1.1, ANODE_BEVEL = 0.29;  // raio do disco e "queda" do bisel (~14,8° de ângulo anódico)
   const TRACK_R = 0.85;                     // raio médio da pista focal (coord. local)
   const FS_LOCAL_X = ANODE_X + ANODE_BEVEL * TRACK_R / ANODE_R;
   const DET_Y = 0.0;                        // detector digital na Mesa Bucky Horizontal (referência y = 0)
@@ -39,9 +39,9 @@
   // Definições anatômicas e Presets Clínicos Reais exclusivos das Incidências de Rotina do Tórax (Bontrager Cap. 2)
   const REGION_DEFS = {
     thorax_pa:  { short: 'Tórax PA',     name: 'Tórax PA (Posteroanterior)',  label: 'Tórax PA (Rotina — RC em T7)',     localX: 2.15, cm: 43, receptor: 'wall', tubeAngle: 90, sid: 180, defaultSid: 180, kvp: 115, ma: 400, mas:  4, focus: 'coarse', colX: 35, colZ: 43, zFocus: 0.0 },
-    thorax_lat: { short: 'Tórax Perfil', name: 'Tórax Perfil (Lateral Esq.)', label: 'Tórax Perfil Esquerdo (RC em T7)', localX: 2.15, cm: 43, receptor: 'wall', tubeAngle: 90, sid: 180, defaultSid: 180, kvp: 120, ma: 400, mas: 10, focus: 'coarse', colX: 28, colZ: 43, zFocus: 0.0 },
+    thorax_lat: { short: 'Tórax Perfil', name: 'Tórax Perfil (Lateral Esq.)', label: 'Tórax Perfil Esquerdo (RC em T7)', localX: 2.15, cm: 43, receptor: 'wall', tubeAngle: 90, sid: 180, defaultSid: 180, kvp: 125, ma: 400, mas: 8, focus: 'coarse', colX: 28, colZ: 43, zFocus: 0.0 },
   };
-  const FILTER_LOCAL_DIST = 0.42;           // distância do Ponto Focal até a placa do Filtro de Alumínio (2,5 mm Al)
+  const FILTER_LOCAL_DIST = 0.25;           // distância do Ponto Focal até o Filtro de Alumínio rente ao cabeçote compacto
   const EI_TARGET = 400;
 
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -80,7 +80,7 @@
         <p>Ocorre quando um elétron rápido do feixe incidente possui energia cinética superior à energia de ligação da <b>camada K</b> do átomo de tungstênio (<b>69,5 keV</b>) e arranca esse elétron interno por colisão.</p>
         <p>O átomo fica ionizado e instável; imediatamente, um elétron de uma camada mais externa (L ou M) salta para preencher a vacância na camada K, emitindo a diferença exata de energia na forma de um fóton de raio X com energia discreta (picos agudos no espectro).</p>
         <div class="formula">Tungstênio (Z = 74): Kα ≈ 59 keV &nbsp;·&nbsp; Kβ ≈ 67 keV (somente se kVp &gt; 69,5)</div>
-        <div class="clinical"><b>Observe no gráfico:</b> Mova o slider de <b>kVp</b> abaixo e acima de <b>70 kVp</b> para ver o surgimento das linhas discretas Kα e Kβ sobre o espectro contínuo!</div>
+        <div class="clinical"><b>Nos exames de tórax (115–125 kVp):</b> Como a tensão aplicada supera com folga os <b>69,5 keV</b> da camada K do tungstênio, a radiação característica <b>Kα (~59 keV)</b> e <b>Kβ (~67 keV)</b> soma-se ao feixe útil, elevando sua energia média efetiva e otimizando a penetração torácica.</div>
       `
     },
     heel: {
@@ -116,15 +116,15 @@
     standard: {
       badge: 'Padrão Ouro',
       isErr: false,
-      html: '<b>Exame Padrão (Bontrager):</b> 2ª inspiração profunda (10–11 costelas posteriores), paciente ortostático a 180 cm no Bucky Mural, peito encostado no receptor e mãos no quadril com ombros rodados para frente (escápulas fora dos pulmões).',
+      html: '<b>Exame Padrão (Bontrager):</b> 2ª inspiração profunda (10–11 costelas posteriores), ortostase a 180 cm no Bucky Mural, tórax encostado no receptor, queixo erguido, dorso das mãos na região inferior dos quadris (palmas para fora), cotovelos parcialmente fletidos e ombros abaixados e rodados à frente (escápulas fora dos campos pulmonares e ápices livres).',
       logMsg: 'Cenário Padrão Ouro ATIVADO: 2ª inspiração profunda + Bucky Mural 180 cm + mãos no quadril (abdução escapular).',
       logType: 'ok'
     },
     err_exp: {
-      badge: 'Erro 1 · Expiração',
+      badge: 'Erro 1 · Expiração + Rotação',
       isErr: true,
-      html: '<b>Erro 1 — Sem 2ª Inspiração (Expiração):</b> O diafragma sobe (apenas 7–8 costelas posteriores visíveis), ocorre <b>perda da radiotransparência da traqueia e brônquios</b> (sem coluna de ar escura), compressão das bases pulmonares (falsa congestão) e alargamento cardíaco.',
-      logMsg: 'ERRO 1 (Sem 2ª Inspiração): cúpulas diafragmáticas elevadas (7–8 costelas), perda da radiotransparência traqueobrônquica e bases hipoventiladas.',
+      html: '<b>Erro 1 — Sem 2ª Inspiração + Rotação PA (Bontrager):</b> Na expiração, o diafragma sobe (apenas 7–8 costelas posteriores visíveis), há perda da radiotransparência traqueobrônquica e adensamento basilar; somada à <b>rotação do tronco</b>, causa <b>desalinhamento e assimetria das extremidades mediais das clavículas (articulações esternoclaviculares)</b> em relação aos processos espinhosos, distorcendo o mediastino e a simetria dos campos pulmonares.',
+      logMsg: 'ERRO 1 no PA (Sem 2ª Inspiração + Rotação ~14°): 7–8 costelas, base opaca e clavículas assimétricas/desalinhadas em relação aos processos espinhosos.',
       logType: 'warn'
     },
     err_supine: {
@@ -150,6 +150,41 @@
     return SCENARIO_INFO[scen] ? scen : 'standard';
   }
 
+  const PATHOLOGY_INFO = {
+    normal: {
+      badge: 'Pulmão Hígido',
+      tagLabel: 'Pulmão Normal (Hígido)',
+      isPath: false,
+      title: 'Pulmão Normal (Padrão Hígido)',
+      pa: 'Campos pulmonares simétricos com trama broncovascular periférica preservada, cúpulas diafragmáticas nítidas e seios costofrênicos em "V" agudos e livres.',
+      lat: 'Espaços retroesternal e retrocardíaco radiolucentes, cúpulas nítidas e Sinal da Coluna fisiológico (T9–T12 progressivamente mais escuros).',
+      conduct: 'Protocolo DR padrão: 115 kVp / 4 mAs (PA) ou 125 kVp / 8 mAs (Perfil), DFoFi 180 cm em Bucky Mural e 2ª inspiração profunda.',
+      logMsg: 'Patologia: Pulmão Normal (Hígido) selecionado — anatomia pleuropulmonar preservada.'
+    },
+    pneumonia: {
+      badge: 'Pneumonia (LID)',
+      tagLabel: 'Patologia: Pneumonia (Lobo Inf. Dir.)',
+      isPath: true,
+      title: 'Pneumonia Alveolar (Lobo Inferior Direito)',
+      pa: 'Consolidação alveolar heterogênea ("algodonosa") na base pulmonar direita com broncogramas aéreos (brônquios escuros ramificados) e apagamento parcial da cúpula diafragmática direita.',
+      lat: 'Consolidação póstero-inferior sobre T9–T12 apagando o terço posterior do hemidiafragma direito, produzindo Sinal da Coluna Positivo (vértebras inferiores mais brancas) e broncogramas aéreos.',
+      conduct: 'Realizar PA + Perfil Esquerdo com alta tensão (115–125 kVp · 4 mAs PA / 8 mAs Perfil) sem subexposição para localizar a consolidação no LID.',
+      logMsg: 'Patologia ATIVA: Pneumonia (Lobo Inferior Dir.) — consolidação alveolar basal, broncograma aéreo e Sinal da Coluna positivo no Perfil.'
+    }
+  };
+
+  function normalizePathology(pat) {
+    return PATHOLOGY_INFO[pat] ? pat : 'normal';
+  }
+
+  function distToSeg(px, py, x1, y1, x2, y2) {
+    const dx = x2 - x1, dy = y2 - y1;
+    const lenSq = dx * dx + dy * dy;
+    if (lenSq < 1e-9) return Math.hypot(px - x1, py - y1);
+    const t = clamp(((px - x1) * dx + (py - y1) * dy) / lenSq, 0, 1);
+    return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+  }
+
   function resetStats(state) {
     state.stats = { emitted: 0, filtered: 0, pe: 0, peBone: 0, compton: 0, grid: 0, detected: 0 };
     return state.stats;
@@ -165,6 +200,7 @@
       receptor: 'wall',            // 'table' = Mesa Bucky (Vertical 0°) | 'wall' = Bucky Mural (Horizontal 90°)
       region: 'thorax_pa',         // 'thorax_pa' | 'thorax_lat' (Bontrager Cap. 2)
       clinicalScenario: 'standard', // 'standard' | 'err_exp' | 'err_supine' | 'err_scap'
+      pathology: 'normal',         // 'normal' | 'pneumonia'
       buckyPos: 43,                // posição longitudinal do centro do tórax (T7 = +43 cm)
       currentBuckyPos: 43,         // posição interpolada da bandeja Bucky (cm)
       tubeAngle: 90,               // ângulo alvo do cabeçote no eixo Z (-45° a +90°, passo 0.5°)
@@ -205,12 +241,22 @@
   }
   /** Verifica se a coordenada local (x, y, z) em patient pertence ao esqueleto humano de 1,72 m */
   function isBone(x, y, z) {
-    // 1. Crânio e Coluna Cervical (x = 2,85 a 4,26)
+    // 1. Crânio, Mandíbula Anatômica (mento, corpo, gônio, ramos/ATM) e Coluna Cervical (x = 2,85 a 4,26)
     if (x >= 2.85) {
-      if (x >= 3.35) {
-        const dx = (x - 3.82) / 0.44, dy = (y - 0.04) / 0.36, dz = z / 0.34;
+      const az = Math.abs(z);
+      if (x >= 3.50) {
+        const dx = (x - 3.87) / 0.40, dy = (y - 0.02) / 0.34, dz = z / 0.30;
         const d2 = dx * dx + dy * dy + dz * dz;
-        return d2 <= 1.0 && d2 >= 0.42; // calota craniana + base/face
+        if (d2 <= 1.0 && d2 >= 0.42) return true; // calota craniana + base temporal/maxila
+      }
+      // Corpo horizontal da mandíbula, protuberância mentoniana e alvéolos dentários (arco parabólico em U)
+      if (x >= 3.36 && x <= 3.53 && y >= 0.04 && y <= 0.27 && az <= 0.17) {
+        const yArch = 0.248 - 0.72 * (az / 0.16) * (az / 0.16);
+        if (Math.abs(y - yArch) <= 0.030) return true;
+      }
+      // Ângulo goníaco e ramos ascendentes da mandíbula (processos coronóide e condilar / ATM)
+      if (x >= 3.42 && x <= 3.69 && y >= 0.01 && y <= 0.15 && az >= 0.145 && az <= 0.205) {
+        return true;
       }
       return (y + 0.06) * (y + 0.06) + z * z <= 0.10 * 0.10; // coluna cervical C1-C7
     }
@@ -351,7 +397,7 @@
    * massa cervicotorácica radiopaca no topo estreitando os ápices, seio costofrênico posterior agudo em "V" à esquerda sobre abdome homogêneo
    * e gradiente realista em T1–T12 à esquerda (T1–T4 brancos → T5–T8 médios → T9–T12 progressivamente escuros · "Sinal da Coluna", Fig. 2.59 do Bontrager).
    */
-  function computeThoraxLatPixel(nxPhantom, nySoft, nxBone, nyBone, cosObl, edgeSharp, isPoorInsp = false, isExpErr = false, isLatRotErr = false, isArmsErr = false) {
+  function computeThoraxLatPixel(nxPhantom, nySoft, nxBone, nyBone, cosObl, edgeSharp, isPoorInsp = false, isExpErr = false, isLatRotErr = false, isArmsErr = false, pathology = 'normal') {
     let inSoft = 0, softThickness = 0, mediastinumDensity = 0, vascularDensity = 0;
     let inBone = 0, fracRadiolucency = 0, lungAirFrac = 0;
 
@@ -425,6 +471,32 @@
       const vBranch = 0.5 + 0.5 * Math.sin(Math.atan2(nyBone + 0.09, nxBone + 0.02) * 11 + radHilo * 18);
       vascularDensity = clamp(Math.exp(-radHilo * 3.1) * (0.24 + 0.18 * vBranch) * edgeEnv * diaEnv, 0, 0.50);
       mediastinumDensity = Math.max(mediastinumDensity, 0.22 * Math.exp(-Math.pow(radHilo / 0.095, 2)) * edgeEnv);
+
+      // Patologia no Tórax Perfil Esquerdo: Pneumonia LID (póstero-inferior)
+      if (pathology === 'pneumonia') {
+        const tFiss = clamp((nyBone + 0.22) / (yDiaRight + 0.22), 0, 1);
+        const fissureX = -0.32 + 0.44 * tFiss;
+        const flocLat = 0.085 * Math.sin(nxBone * 30 + nyBone * 22) + 0.055 * Math.cos(nxBone * 48 - nyBone * 38);
+        const dxPnL = (nxBone - (-0.21)) / 0.24;
+        const dyPnL = (nyBone - (yDiaRight - 0.10)) / 0.175;
+        const radPnL = Math.hypot(dxPnL, dyPnL) - flocLat;
+        const pnFissureMask = clamp((fissureX + 0.025 - nxBone) / 0.048, 0, 1);
+        const pnPostMask = clamp((nxBone - (-0.48)) / 0.055, 0, 1);
+        const pnBotMask = clamp((yDiaRight + 0.022 - nyBone) / 0.036, 0, 1);
+        const alveolarTex = 0.80 + 0.20 * Math.sin(nxBone * 52 + 0.7) * Math.cos(nyBone * 46);
+        let pnLatDens = clamp((1.06 - radPnL) / 0.56, 0, 1) * pnFissureMask * pnPostMask * pnBotMask * alveolarTex;
+        if (pnLatDens > 0.12) {
+          const dBrL = Math.min(
+            distToSeg(nxBone, nyBone, -0.08, -0.05, -0.25, yDiaRight - 0.15),
+            distToSeg(nxBone, nyBone, -0.20, yDiaRight - 0.12, -0.34, yDiaRight - 0.04),
+            distToSeg(nxBone, nyBone, -0.17, yDiaRight - 0.10, -0.15, yDiaRight - 0.03)
+          );
+          const brLat = clamp(1 - dBrL / 0.0095, 0, 1) * clamp((pnLatDens - 0.18) / 0.35, 0, 1);
+          pnLatDens *= (1 - 0.84 * brLat);
+          lungAirFrac = Math.max(lungAirFrac * (1 - 0.72 * pnLatDens), 0.78 * brLat);
+          mediastinumDensity = Math.max(mediastinumDensity, 0.62 * pnLatDens);
+        }
+      }
     }
 
     // Abdome subdiafragmático homogêneo e radiopaco/branco (abaixo das cúpulas diafragmáticas)
@@ -514,8 +586,13 @@
 
     // Borda fina das cúpulas diafragmáticas (direita contínua até o esterno; esquerda silhuetada anteriormente pelo coração)
     if (nxBone > xLungPost && nxBone < xLungAnt) {
-      if (Math.abs(nyBone - yDiaRight) < (isLatRotErr ? 0.019 : 0.015)) mediastinumDensity = Math.max(mediastinumDensity, isLatRotErr ? 0.58 : 0.45);
-      if (Math.abs(nyBone - yDiaLeft) < (isLatRotErr ? 0.019 : 0.015) && (isLatRotErr || nxBone < 0.12)) mediastinumDensity = Math.max(mediastinumDensity, isLatRotErr ? 0.54 : 0.40);
+      const pneuEffaceR = (pathology === 'pneumonia' && nxBone < 0.02) ? 0.12 : 1.0;
+      if (Math.abs(nyBone - yDiaRight) < (isLatRotErr ? 0.019 : 0.015) && pneuEffaceR > 0.4) {
+        mediastinumDensity = Math.max(mediastinumDensity, (isLatRotErr ? 0.58 : 0.45) * pneuEffaceR);
+      }
+      if (Math.abs(nyBone - yDiaLeft) < (isLatRotErr ? 0.019 : 0.015) && (isLatRotErr || nxBone < 0.12)) {
+        mediastinumDensity = Math.max(mediastinumDensity, isLatRotErr ? 0.54 : (pathology === 'pneumonia' ? 0.44 : 0.40));
+      }
     }
 
     // 4. Esterno em Rampa Oblíqua à DIREITA (Manúbrio em +0.295 descendo suavemente até o corpo inferior em +0.46)
@@ -537,7 +614,8 @@
       const vPhase = ((nyBone + 0.62) % vPeriod) / vPeriod;
       const isDisc = vPhase < 0.18 || vPhase > 0.88;
       const tVertY = clamp((nyBone + 0.56) / 0.94, 0, 1);
-      const spineSignAtten = clamp(1.18 - 0.84 * Math.pow(tVertY, 0.90), 0.30, 1.16);
+      const spineSignBoost = pathology === 'pneumonia' ? 0.56 * clamp((tVertY - 0.42) / 0.46, 0, 1) : 0;
+      const spineSignAtten = clamp(1.18 - 0.84 * Math.pow(tVertY, 0.90) + spineSignBoost, 0.30, 1.18);
       const upperScapMask = clamp((0.46 - tVertY) / 0.46, 0, 1);
 
       const dVertX = Math.abs(nxBone - kyphX);
@@ -668,8 +746,10 @@
 
     buildSampler();
 
-    const specCanvas = $('spectrum');
-    const sg = specCanvas ? specCanvas.getContext('2d') : null;
+    const setText = (id, v) => { const el = $(id); if (el) el.textContent = v; };
+    const setHtml = (id, v) => { const el = $(id); if (el) el.innerHTML = v; };
+    const setWidth = (id, v) => { const el = $(id); if (el) el.style.width = v; };
+
     const prevCanvas = $('previewCanvas');
     const pctx = prevCanvas ? prevCanvas.getContext('2d') : null;
     const pipCanvas = $('mobilePipCanvas');
@@ -682,59 +762,6 @@
     const noiseField = new Float32Array(PW * PH);
     for (let i = 0; i < PW * PH; i++) noiseField[i] = gauss();
 
-  function drawSpectrum() {
-      if (!specCanvas || !sg) return;
-    const W = specCanvas.width, H = specCanvas.height, L = 44, R = 14, T = 16, B = 34;
-    const pw = W - L - R, ph = H - T - B, xOf = (E) => L + E / 130 * pw;
-    sg.clearRect(0, 0, W, H);
-    sg.font = '18px "Share Tech Mono", monospace';
-    sg.strokeStyle = 'rgba(0,229,255,0.08)'; sg.lineWidth = 1;
-    sg.fillStyle = 'rgba(111,143,156,0.9)';
-    for (let E = 0; E <= 130; E += 20) {
-      const x = xOf(E); sg.beginPath(); sg.moveTo(x, T); sg.lineTo(x, T + ph); sg.stroke();
-      sg.textAlign = 'center'; sg.fillText(E, x, H - 12);
-    }
-    sg.textAlign = 'right'; sg.fillText('keV', W - 4, T + 6);
-    sg.save(); sg.translate(16, T + ph / 2); sg.rotate(-Math.PI / 2); sg.textAlign = 'center'; sg.fillText('Nº fótons', 0, 0); sg.restore();
-    let bmax = 0;
-    for (let E = 1; E <= 150; E++) if (E !== 59 && E !== 67) bmax = Math.max(bmax, spectrum[E]);
-    const ymax = Math.max(bmax * 1.1, (spectrum[59] || 0) * 0.92);
-    const yOf = (v) => T + ph - Math.min(1, v / ymax) * ph;
-    // bremsstrahlung
-    const grd = sg.createLinearGradient(L, 0, L + pw, 0);
-    grd.addColorStop(0, 'rgba(154,107,255,0.55)'); grd.addColorStop(1, 'rgba(0,229,255,0.55)');
-    sg.beginPath(); sg.moveTo(xOf(1), yOf(0));
-    for (let E = 1; E <= state.kvp; E++) {
-      let v = spectrum[E];
-      if (E === 59 || E === 67) v = (spectrum[E - 1] + spectrum[E + 1]) / 2;
-      sg.lineTo(xOf(E), yOf(v));
-    }
-    sg.lineTo(xOf(state.kvp), yOf(0)); sg.closePath();
-    sg.fillStyle = grd; sg.fill();
-    sg.strokeStyle = '#7ff0ff'; sg.lineWidth = 2; sg.stroke();
-    // linhas características
-    if (state.kvp > 69.5) {
-      for (const [E, name] of [[59, 'Kα'], [67, 'Kβ']]) {
-        sg.strokeStyle = '#ff5fd2'; sg.lineWidth = 3; sg.shadowColor = '#ff5fd2'; sg.shadowBlur = 8;
-        sg.beginPath(); sg.moveTo(xOf(E), yOf(0)); sg.lineTo(xOf(E), yOf(spectrum[E])); sg.stroke();
-        sg.shadowBlur = 0; sg.fillStyle = '#ff9be6'; sg.textAlign = 'center';
-        sg.fillText(name, xOf(E), Math.max(T + 14, yOf(spectrum[E]) - 6));
-      }
-    } else {
-      sg.fillStyle = 'rgba(255,95,210,0.6)'; sg.textAlign = 'left';
-      sg.fillText('Sem linhas K (< 69,5 kVp)', L + 8, T + 18);
-    }
-    // energia média e máxima
-    const em = meanEnergy();
-    sg.setLineDash([6, 5]); sg.strokeStyle = '#ffe14d'; sg.lineWidth = 1.5;
-    sg.beginPath(); sg.moveTo(xOf(em), T); sg.lineTo(xOf(em), T + ph); sg.stroke(); sg.setLineDash([]);
-    sg.fillStyle = '#ffe14d'; sg.textAlign = 'left'; sg.fillText('Ē ' + em.toFixed(0), xOf(em) + 4, T + 38);
-    sg.fillStyle = '#7ff0ff'; sg.textAlign = 'right'; sg.fillText('Emáx ' + state.kvp, xOf(state.kvp) - 4, T + ph - 6);
-    sg.strokeStyle = 'rgba(0,229,255,0.5)'; sg.lineWidth = 1;
-    sg.beginPath(); sg.moveTo(L, T); sg.lineTo(L, T + ph); sg.lineTo(L + pw, T + ph); sg.stroke();
-    $('rEmean').textContent = em.toFixed(1) + ' keV';
-  }
-
 
   /**
    * Calcula matematicamente a projeção real onde o cone de raios X e o Raio Central (RC) interceptam
@@ -744,6 +771,7 @@
    */
   function updatePreviewRadiograph() {
     const { kvp, mas, grid, focus, sid, tubeAngle, tubePos, receptor, region, buckyPos } = state;
+    const pathology = normalizePathology(state.pathology);
     const scen = state.clinicalScenario || 'standard';
     const isExpErr = (scen === 'err_exp' || scen === 'err_expiration');
     const isSupine = (receptor === 'table' || (region !== 'thorax_lat' && scen === 'err_supine'));
@@ -809,8 +837,8 @@
     const expTimeSec = mas / curMa;
     const expTimeMs = expTimeSec * 1000;
 
-    // Calibração clínica para Tórax PA (115 kVp, 4 mAs, 180 cm -> EI ~ 390) e Tórax Perfil (120 kVp, 10 mAs, 180 cm -> EI ~ 390)
-    const regSensMap = { thorax_pa: 3.15, thorax_lat: 1.45 };
+    // Calibração clínica para Tórax PA (115 kVp, 4 mAs, 180 cm -> EI ~ 390, DI ~ -0.1) e Tórax Perfil (125 kVp, 8 mAs, 180 cm -> EI ~ 400, DI ~ 0.0)
+    const regSensMap = { thorax_pa: 3.15, thorax_lat: 1.37 };
     const regSens = regSensMap[activeProjRegion] || 3.15;
 
     // Densidade / Exposição FÍSICA real (usada para EI e DI pela Lei 1/d²)
@@ -858,7 +886,7 @@
         let inBone = 0, fracRadiolucency = 0, lungAirFrac = 0;
 
         if (activeProjRegion === 'thorax_lat') {
-          const latPx = computeThoraxLatPixel(nxPhantom, nySoft, nxBone, nyBone, cosObl, edgeSharp, isPoorInsp, isExpErr, isLatRotErr, isScapOver);
+          const latPx = computeThoraxLatPixel(nxPhantom, nySoft, nxBone, nyBone, cosObl, edgeSharp, isPoorInsp, isExpErr, isLatRotErr, isScapOver, pathology);
           inSoft = latPx.inSoft;
           softThickness = latPx.softThickness;
           mediastinumDensity = latPx.mediastinumDensity;
@@ -875,6 +903,9 @@
           // arcos costais posteriores e anteriores cruzados, clavículas em "S", escápulas (normais ou sobrepostas) e coluna torácica.
           const ax = Math.abs(nxBone);
           const axPh = Math.abs(nxPhantom);
+          const isPaRotErr = isExpErr && !isSupine;
+          const rotHemiShift = isPaRotErr ? (nxBone < 0 ? -0.042 : 0.042) : 0;
+          const rotMedShift = isPaRotErr ? 0.032 : 0;
 
           // 1. Contorno Anatômico Externo (Pescoço, Ombros/Trapézio e Parede Torácica Lateral; ar livre externo = preto)
           let bodyHalfW = 0.78;
@@ -887,6 +918,7 @@
             // Tórax lateral afilando suavemente da cintura escapular até o hipocôndrio
             bodyHalfW = 0.82 - 0.09 * clamp((nySoft + 0.44) / 1.32, 0, 1);
           }
+          bodyHalfW += rotHemiShift * (nySoft >= -0.48 ? 0.75 : 0.25);
           const softDist = Math.max(axPh - bodyHalfW, Math.abs(nySoft) - 0.92);
           inSoft = clamp(0.5 - softDist / edgeSharp, 0, 1);
           // Espessura da parede muscular torácica (mais visível nas bordas laterais ao redor da caixa torácica)
@@ -907,7 +939,7 @@
 
           // 3. Campos Pulmonares Direito e Esquerdo (dos ápices acima das clavículas até as cúpulas diafragmáticas e seios costofrênicos)
           const lungTopY = -0.62 + 1.45 * Math.pow(Math.max(0, ax - 0.16), 2);
-          const lungLatMax = 0.63 - 0.24 * Math.pow(clamp((-0.08 - nyBone) / 0.56, 0, 1), 1.6);
+          const lungLatMax = (0.63 + rotHemiShift) - 0.24 * Math.pow(clamp((-0.08 - nyBone) / 0.56, 0, 1), 1.6);
           const lungMedMin = 0.055 + 0.025 * clamp((-0.25 - nyBone) / 0.38, 0, 1);
 
           if (nyBone > lungTopY && nyBone < domeY && ax > lungMedMin && ax < lungLatMax) {
@@ -933,11 +965,41 @@
             }
           }
 
+          // Pneumonia Alveolar no Lobo Inferior Direito (PA, nxBone < 0): consolidação basal algodonosa + broncogramas aéreos + apagamento da cúpula
+          let pneuBaseRight = 0;
+          if (pathology === 'pneumonia' && nxBone < -0.11 && ax < lungLatMax + 0.01 && nyBone > -0.06 && nyBone < domeY + 0.045 && inSoft > 0.1) {
+            const lowCloud = 0.14 * Math.sin(nxBone * 14 + nyBone * 11 + 0.4) * Math.cos(nxBone * 9 - nyBone * 13);
+            const floc = lowCloud + 0.10 * Math.sin(nxBone * 26 + nyBone * 19) + 0.07 * Math.cos(nxBone * 41 - nyBone * 33) + 0.045 * Math.sin(nxBone * 63 + nyBone * 57);
+            const dxPn = (nxBone - (-0.34)) / 0.21;
+            const dyPn = (nyBone - (domePeakY - 0.08)) / 0.165;
+            const pnRad = Math.hypot(dxPn, dyPn) - floc;
+            const latEdgeM = clamp((lungLatMax + 0.01 - ax) / 0.048, 0, 1);
+            const medEdgeM = clamp((-0.145 - nxBone) / 0.068, 0, 1);
+            const botEdgeM = clamp((domeY + 0.040 - nyBone) / 0.038, 0, 1);
+            const alveolarTex = 0.72 + 0.28 * (0.5 + 0.5 * Math.sin(nxBone * 38 + 0.7) * Math.cos(nyBone * 34)) + 0.14 * Math.sin(nxBone * 62 - nyBone * 54);
+            let pnDens = clamp((1.10 - pnRad) / 0.60, 0, 1) * latEdgeM * medEdgeM * botEdgeM * clamp(alveolarTex, 0.55, 1.08);
+            pneuBaseRight = pnDens;
+            if (pnDens > 0.09) {
+              const dBr = Math.min(
+                distToSeg(nxBone, nyBone, -0.17, domePeakY - 0.31, -0.30, domePeakY - 0.11),
+                distToSeg(nxBone, nyBone, -0.26, domePeakY - 0.16, -0.40, domePeakY - 0.03),
+                distToSeg(nxBone, nyBone, -0.24, domePeakY - 0.17, -0.21, domePeakY - 0.02),
+                distToSeg(nxBone, nyBone, -0.20, domePeakY - 0.24, -0.45, domePeakY - 0.09)
+              );
+              const brAir = clamp(1 - dBr / 0.0115, 0, 1) * clamp((pnDens - 0.14) / 0.32, 0, 1);
+              pnDens *= (1 - 0.90 * brAir);
+              lungAirFrac = Math.max(lungAirFrac * (1 - 0.80 * pnDens), 0.86 * brAir);
+              mediastinumDensity = Math.max(mediastinumDensity, 0.82 * pnDens);
+            }
+          }
+
           // 4. Abdome Superior Subdiafragmático (Fígado radiopaco à direita, Hemicúpula Esquerda + Bolha Gástrica radiolucente)
           if (nyBone >= domeY - 0.015 && inSoft > 0.05 && ax < 0.68) {
-            const subDiaphMask = clamp((nyBone - (domeY - 0.010)) / (edgeSharp * 1.15), 0, 1);
-            // Contorno nítido da cúpula diafragmática + opacidade hepática/subfrênica
-            const domeCrestBoost = Math.abs(nyBone - domeY) < 0.018 ? 0.14 : 0;
+            const effDiaEdge = (nxBone < 0 && pneuBaseRight > 0.18) ? edgeSharp * (1.15 + 3.4 * pneuBaseRight) : edgeSharp * 1.15;
+            const subDiaphMask = clamp((nyBone - (domeY - 0.010)) / effDiaEdge, 0, 1);
+            // Contorno nítido da cúpula diafragmática + opacidade hepática/subfrênica (apagamento pelo Sinal da Silhueta na Pneumonia LID)
+            const domeSharpScale = nxBone < 0 ? clamp(1 - pneuBaseRight * 2.2, 0, 1) : 1;
+            const domeCrestBoost = (Math.abs(nyBone - domeY) < 0.018 ? 0.14 : 0) * domeSharpScale;
             let subDensity = (0.83 + domeCrestBoost) * subDiaphMask;
 
             // Bolha Gástrica (ar no fundo do estômago sob a hemicúpula diafragmática esquerda: nxBone > 0)
@@ -970,11 +1032,11 @@
           const cardiomegalyScale = heartGeomMag * (1.0 + sidShortBoost + apDivergenceBoost + expTransverseBoost);
           const heartEdgeBlur = 1.0 + 0.35 * clamp((expTimeMs - 25) / 80, 0, 1);
 
-          // Pedículo vascular / Mediastino superior e médio (alarga em decúbito dorsal por engurgitamento venoso)
+          // Pedículo vascular / Mediastino superior e médio (alarga em decúbito dorsal por engurgitamento venoso; desloca levemente na rotação PA)
           const supineMedExtra = isSupine ? 0.042 * clamp((-0.05 - nyBone) / 0.45, 0, 1) : 0;
           if (nyBone > -0.70 && nyBone < 0.42) {
-            const medRightEdge = -0.095 - supineMedExtra - 0.020 * Math.exp(-Math.pow((nyBone + 0.10) / 0.18, 2));
-            const medLeftEdge = 0.090 + supineMedExtra + 0.025 * clamp((-0.15 - nyBone) / 0.40, 0, 1);
+            const medRightEdge = -0.095 + rotMedShift - supineMedExtra - 0.020 * Math.exp(-Math.pow((nyBone + 0.10) / 0.18, 2));
+            const medLeftEdge = 0.090 + rotMedShift + supineMedExtra + 0.025 * clamp((-0.15 - nyBone) / 0.40, 0, 1);
             if (nxBone >= medRightEdge && nxBone <= medLeftEdge) {
               const mDist = Math.min(nxBone - medRightEdge, medLeftEdge - nxBone);
               const mMask = clamp(mDist / (edgeSharp * 1.5), 0, 1);
@@ -986,36 +1048,36 @@
           // Botão Aórtico (proeminência arredondada superior esquerda em nxBone ~ +0.115, nyBone ~ -0.22)
           const knobR = Math.hypot((nxBone - (0.110 + supineMedExtra * 0.6)) / 0.085, (nyBone + 0.215) / 0.072);
           if (knobR < 1.0 && nxBone > 0) {
-            const knobVal = Math.pow(1 - knobR * knobR, 0.55);
-            mediastinumDensity = Math.max(mediastinumDensity, 0.78 * knobVal);
-            lungAirFrac *= (1 - 0.92 * knobVal);
+            const knobVal = Math.pow(1 - knobR * knobR, 0.62);
+            mediastinumDensity = Math.max(mediastinumDensity, 0.68 * knobVal);
+            lungAirFrac *= (1 - 0.88 * knobVal);
           }
 
           // Arco Médio Esquerdo (Tronco da Artéria Pulmonar em nxBone ~ +0.125, nyBone ~ -0.06)
           const paTrunkR = Math.hypot((nxBone - 0.115) / 0.078, (nyBone + 0.055) / 0.075);
           if (paTrunkR < 1.0 && nxBone > 0) {
-            const paVal = Math.pow(1 - paTrunkR * paTrunkR, 0.6);
-            mediastinumDensity = Math.max(mediastinumDensity, 0.72 * paVal);
-            lungAirFrac *= (1 - 0.88 * paVal);
+            const paVal = Math.pow(1 - paTrunkR * paTrunkR, 0.65);
+            mediastinumDensity = Math.max(mediastinumDensity, 0.64 * paVal);
+            lungAirFrac *= (1 - 0.84 * paVal);
           }
 
           // Coração Assimetricamente Projetado: Átrio Direito e Ventrículo Esquerdo (sobe levemente com cúpula elevada)
           const heartShiftY = isPoorInsp ? -0.10 : 0.0;
           if (nyBone > -0.08 + heartShiftY && nyBone < 0.44 + heartShiftY * 0.5) {
             const hT = clamp((nyBone - heartShiftY + 0.04) / 0.44, 0, 1);
-            const rightHeartX = -(0.08 + 0.085 * Math.sin(hT * Math.PI * 0.92)) * cardiomegalyScale;
-            const leftHeartX = (0.11 + 0.255 * Math.sin(Math.pow(hT, 0.78) * Math.PI * 0.86)) * cardiomegalyScale;
+            const rightHeartX = -(0.08 + 0.085 * Math.sin(hT * Math.PI * 0.92)) * cardiomegalyScale + rotMedShift;
+            const leftHeartX = (0.11 + 0.255 * Math.sin(Math.pow(hT, 0.78) * Math.PI * 0.86)) * cardiomegalyScale + rotMedShift;
             const hCenter = 0.5 * (rightHeartX + leftHeartX);
             const hHalfW = Math.max(0.05, 0.5 * (leftHeartX - rightHeartX)) * heartEdgeBlur;
             const hNormX = (nxBone - hCenter) / hHalfW;
             const hNormY = (nyBone - (0.19 + heartShiftY * 0.7)) / (0.22 * heartEdgeBlur);
             const heartEll = Math.hypot(hNormX, hNormY * (nxBone > hCenter ? 0.92 : 1.08));
-            if (heartEll < 1.02) {
-              const hSharpExp = expTimeMs > 28 ? 0.95 : 0.42;
+            if (heartEll < 1.04) {
+              const hSharpExp = expTimeMs > 28 ? 1.05 : 0.58;
               const hProfile = Math.pow(clamp(1 - heartEll * heartEll, 0, 1), hSharpExp);
-              const heartDens = (0.76 + 0.14 * hProfile);
-              mediastinumDensity = Math.max(mediastinumDensity, heartDens * clamp((1.02 - heartEll) / (edgeSharp * 1.4), 0, 1));
-              lungAirFrac *= (1 - 0.95 * clamp(hProfile * 1.3, 0, 1));
+              const heartDens = 0.56 + 0.24 * hProfile;
+              mediastinumDensity = Math.max(mediastinumDensity, heartDens * clamp((1.04 - heartEll) / (edgeSharp * 2.8), 0, 1));
+              lungAirFrac *= (1 - 0.88 * clamp(hProfile * 1.15, 0, 1));
             }
           }
 
@@ -1100,18 +1162,24 @@
             inBone = Math.max(inBone, spineDens * 0.72 * (0.85 + 0.15 * lowKvpBoneBoost));
           }
 
-          // Clavículas Superiores em "S" (angulação cefálica projeta clavículas superiormente - efeito ápico-lordótico)
+          // Clavículas Superiores em "S" (angulação cefálica projeta clavículas superiormente;
+          // em Erro 1 no PA, rotação axial produz assimetria marcante das extremidades mediais/articulações esternoclaviculares
+          // em relação aos processos espinhosos + leve desnível de altura entre direita e esquerda)
           const clavTiltShift = -0.32 * sinAng;
-          if (nyBone > -0.88 && nyBone < -0.18 && ax >= 0.052 && ax <= 0.68) {
-            const tClav = (ax - 0.052) / 0.628;
-            const clavY = -0.455 - 0.135 * tClav + 0.022 * Math.sin(tClav * Math.PI * 2.0) + clavTiltShift;
-            const clavHalfW = 0.024 * (1.15 - 0.30 * tClav);
+          const clavMedStart = isPaRotErr ? (nxBone < 0 ? 0.014 : 0.118) : 0.052;
+          const clavLatEnd = isPaRotErr ? (nxBone < 0 ? 0.63 : 0.71) : 0.68;
+          const clavRotYOff = isPaRotErr ? (nxBone < 0 ? 0.024 : -0.022) : 0.0;
+          if (nyBone > -0.88 && nyBone < -0.18 && ax >= clavMedStart && ax <= clavLatEnd) {
+            const tClav = (ax - clavMedStart) / Math.max(0.15, clavLatEnd - clavMedStart);
+            const clavY = -0.455 - 0.135 * tClav + 0.022 * Math.sin(tClav * Math.PI * 2.0) + clavTiltShift + clavRotYOff;
+            const medHeadBoost = tClav < 0.09 ? (1.0 + 0.22 * (1 - tClav / 0.09)) : 1.0;
+            const clavHalfW = 0.024 * (1.15 - 0.30 * tClav) * medHeadBoost;
             const dClav = Math.abs(nyBone - clavY);
             if (dClav < clavHalfW + edgeSharp) {
               const cMask = clamp(0.5 - (dClav - clavHalfW) / edgeSharp, 0, 1);
               const cEdge = dClav / clavHalfW;
               const clavCort = cEdge > 0.62 ? 0.76 : 0.54;
-              inBone = Math.max(inBone, clavCort * cMask * lowKvpBoneBoost * 0.82);
+              inBone = Math.max(inBone, clavCort * cMask * lowKvpBoneBoost * (isPaRotErr && tClav < 0.12 ? 0.90 : 0.82));
             }
           }
 
@@ -1360,15 +1428,22 @@
     pctx.fillText(projShort.toUpperCase(), 6, 13);
 
     pctx.fillStyle = 'rgba(215, 245, 255, 0.88)';
-    pctx.font = 'bold 11px "Orbitron", monospace';
-    pctx.textAlign = 'right';
-    pctx.fillText(activeProjRegion === 'thorax_lat' ? 'E' : 'D', PW - 6, 14);
+    pctx.font = 'bold 13px Arial, Helvetica, sans-serif';
+    if (activeProjRegion === 'thorax_lat') {
+      pctx.textAlign = 'right';
+      pctx.fillText('E', PW - 6, 14);
+    } else {
+      // No PA (e AP Decúbito), lado esquerdo da imagem = Direito do paciente (Bontrager)
+      pctx.textAlign = 'left';
+      pctx.fillText('D', 10, 27);
+    }
 
-    // Rótulo de colimação no topo (y = 26) deixando o rodapé livre exclusivamente para a div #detOverlay
+    // Rótulo de colimação no topo (y = 13) alinhado à direita para não cruzar ápices/traqueia nem colidir com o título
     pctx.fillStyle = 'rgba(0, 229, 255, 0.78)';
-    pctx.font = '9.5px "Share Tech Mono", monospace';
-    pctx.textAlign = 'center';
-    pctx.fillText(`COLIM: ${colX}×${colZ} cm (${Math.round(areaFrac * 100)}% ÁREA)`, PW / 2, 26);
+    pctx.font = '8.5px "Share Tech Mono", monospace';
+    pctx.textAlign = 'right';
+    const colLabelRightX = activeProjRegion === 'thorax_lat' ? PW - 22 : PW - 6;
+    pctx.fillText(`COLIM: ${colX}×${colZ} cm (${Math.round(areaFrac * 100)}%)`, colLabelRightX, 13);
     pctx.textAlign = 'left';
 
     // Atualiza também a textura da tela 3D do detector digital e espelha o Mini-Preview PiP mobile
@@ -1382,6 +1457,77 @@
     const fColClip = absOff <= colHalfCmX * 0.75 ? 1.0 : clamp(1 - (absOff - colHalfCmX * 0.75) / Math.max(3.5, colHalfCmX * 0.35), 0, 1);
     const fBeam = (absOff <= 7.5 ? 1.0 : clamp(1 - (absOff - 7.5) / 6.5, 0, 1)) * fColClip;
 
+    // Métricas físicas de exposição no detector (IEC 62494-1: EI e DI) calculadas ANTES da nota diagnóstica
+    const estContrast = absOff > 13.5 ? 0 : clamp((boneContrast * (grid ? 1 : (0.52 + 0.18 * (1 - areaFrac)))) * 100, 8, 98);
+    const estSPR = (0.9 + 0.9 * kvNorm) * colScatterFactor * (grid ? 0.16 : 1.0);
+    const estEI = Math.round(exposureFactor * 360);
+    const estDI = 10 * Math.log10(Math.max(10, estEI) / EI_TARGET);
+    const absDI = Math.abs(estDI);
+    const relExpPct = (estEI / EI_TARGET) * 100;
+    const diStr = (estDI >= 0 ? '+' : '') + estDI.toFixed(1);
+
+    // Sensibilidade imediata ao desvio de mAs e DI (IEC 62494-1) por incidência
+    const isLatProj = activeProjRegion === 'thorax_lat';
+    const targetKv = isLatProj ? 125 : 115;
+    const targetMas = isLatProj ? 8 : 4;
+    const masRatio = mas / targetMas;
+    const absMasDiff = Math.abs(mas - targetMas);
+    const isOverExp = estDI > 0.25 || (Math.abs(estDI) <= 0.25 && mas > targetMas);
+
+    let expSeverity = 'ideal'; // 'ideal' | 'mild' | 'moderate' | 'critical'
+    let expPenalty = 0;
+    let expCap = 100;
+
+    const isCriticalMas = isLatProj ? (mas <= 3.5 || mas >= 16) : (mas <= 1.5 || mas >= 9);
+    const isCriticalExp = isCriticalMas || absDI >= 3.2 || relExpPct < 45 || relExpPct > 220;
+    const isModerateMas = isLatProj ? (mas <= 5 || mas >= 12) : (mas <= 2.5 || mas >= 6);
+    const isModerateExp = absDI >= 1.8 || isModerateMas || masRatio <= 0.62 || masRatio >= 1.48;
+
+    if (absMasDiff <= 0.3 && absDI <= 0.8) {
+      expSeverity = 'ideal';
+      expPenalty = 0;
+      expCap = 100;
+    } else if (isCriticalExp) {
+      expSeverity = 'critical';
+      if (isOverExp) {
+        const overMag = Math.max(absDI - 3.2, (masRatio - 2.0) * 2.2, 0);
+        expPenalty = Math.round(65 + clamp(overMag * 7.5, 0, 24));
+        expCap = Math.round(clamp(34 - overMag * 8.5, 10, 34));
+      } else {
+        const underMag = Math.max(absDI - 3.2, (0.45 - masRatio) * 4.0, 0);
+        expPenalty = Math.round(62 + clamp(underMag * 5.5, 0, 22));
+        expCap = Math.round(clamp(36 - underMag * 3.8, 18, 36));
+      }
+    } else if (isModerateExp) {
+      expSeverity = 'moderate';
+      const modT = clamp(Math.max((absDI - 1.8) / 1.4, (Math.abs(masRatio - 1) - 0.45) / 0.55), 0, 1);
+      expPenalty = Math.round(35 + 20 * modT); // -35% a -55%
+      expCap = 64;
+    } else {
+      expSeverity = 'mild';
+      const mildT = clamp(Math.max((absDI - 0.8) / 1.0, (Math.abs(masRatio - 1) - 0.08) / 0.35), 0, 1);
+      expPenalty = Math.round(12 + 10 * mildT); // -12% a -22%
+      expCap = 88;
+    }
+
+    // Tag dedicada de mAs / Exposição (EI/DI)
+    let expTagHtml = '';
+    if (expSeverity === 'ideal') {
+      expTagHtml = `<span class="ptag ok">${mas} mAs · DI ${diStr} (Exposição Ideal)</span>`;
+    } else if (expSeverity === 'critical') {
+      expTagHtml = isOverExp
+        ? `<span class="ptag err">${mas} mAs · DI ${diStr} (Superexposição Crítica / Queimada)</span>`
+        : `<span class="ptag err">${mas} mAs · DI ${diStr} (Subexposição Crítica / Ruído Quântico)</span>`;
+    } else if (expSeverity === 'moderate') {
+      expTagHtml = isOverExp
+        ? `<span class="ptag warn">${mas} mAs · DI ${diStr} (Superexposição Moderada · ALARA)</span>`
+        : `<span class="ptag warn">${mas} mAs · DI ${diStr} (Subexposição Moderada · Ruído)</span>`;
+    } else {
+      expTagHtml = isOverExp
+        ? `<span class="ptag warn">${mas} mAs · DI ${diStr} (Dose Elevada · ALARA)</span>`
+        : `<span class="ptag warn">${mas} mAs · DI ${diStr} (Subexposição Leve)</span>`;
+    }
+
     let fracDetectPct = 0;
     const reasons = [];
     const tags = [];
@@ -1393,32 +1539,31 @@
     const fracBarEl = $('barFracDet');
     const fracMsgEl = $('fracDiagMsg');
 
-    if (activeProjRegion === 'thorax_lat') {
-      // ==================== AVALIAÇÃO CLÍNICA CONTEXTUAL: TÓRAX PERFIL ESQUERDO (BONTRAGER CAP. 2) ====================
-      prevBadgeEl.textContent = 'Bontrager Cap. 2 · Tórax Perfil Esq.';
-      fracTitleEl.textContent = 'Qualidade Diagnóstica — Perfil Esquerdo (0% a 100%)';
+    const maxTimeMs = isLatProj ? 35 : 25;
 
-      // 1. Alta Tensão Lateral (115–125 kVp, ideal 120 kVp): exige maior penetração que o PA para igualar o "sinal da coluna" torácica
-      const fKvpLat = kvp >= 112
+    if (isLatProj) {
+      // ==================== AVALIAÇÃO CLÍNICA CONTEXTUAL: TÓRAX PERFIL ESQUERDO (BONTRAGER CAP. 2) ====================
+      if (prevBadgeEl) prevBadgeEl.textContent = 'Bontrager Cap. 2 · Tórax Perfil Esq.';
+      if (fracTitleEl) fracTitleEl.textContent = 'Qualidade Diagnóstica — Perfil Esquerdo (0% a 100%)';
+
+      // 1. Alta Tensão Lateral (115–125 kVp, ideal 125 kVp): exige maior penetração que o PA para igualar o "sinal da coluna" torácica
+      const fKvpLat = kvp >= 115
         ? 1.0
-        : (kvp >= 90 ? 0.55 + 0.45 * ((kvp - 90) / 22) : Math.max(0.14, 0.14 + 0.41 * clamp((kvp - 50) / 40, 0, 1)));
-      // 2. Tempo de Exposição Curto (≤ 35 ms, ideal 25 ms com 400 mA e 10 mAs)
+        : (kvp >= 90 ? 0.55 + 0.45 * ((kvp - 90) / 25) : Math.max(0.14, 0.14 + 0.41 * clamp((kvp - 50) / 40, 0, 1)));
+      // 2. Tempo de Exposição Curto (≤ 35 ms, ideal 20 ms com 400 mA e 8 mAs)
       const fTimeLat = expTimeMs <= 35
         ? 1.0
         : Math.max(0.18, 1.0 - clamp((expTimeMs - 35) / 140, 0, 0.82));
-      // 3. Carga adequada à espessura látero-lateral (7 a 16 mAs, ideal 10 mAs)
-      const fMasLat = (mas >= 6 && mas <= 18)
-        ? 1.0
-        : (mas < 6 ? Math.max(0.24, mas / 6) : Math.max(0.18, 1.0 - clamp((mas - 18) / 36, 0, 0.82)));
-      // 4. Bucky Mural a 180 cm com lado esquerdo encostado (reduz magnificação do coração e borramento dos vasos)
+      // 3. Bucky Mural a 180 cm com lado esquerdo encostado (reduz magnificação do coração e borramento dos vasos)
       const fSidLat = (sid >= 165 ? 1.0 : 0.45 + 0.55 * clamp((sid - 100) / 65, 0, 1)) * (receptor === 'wall' ? 1.0 : 0.72);
-      // 5. Grade Antidifusora e colimação AP torácica lateral (ideal ~28×43 cm)
+      // 4. Grade Antidifusora e colimação AP torácica lateral (ideal ~28×43 cm)
       const fGridLat = grid ? 1.0 : 0.34;
       const fColCoverLat = (colX >= 24 && colZ >= 35) ? 1.0 : clamp((colX / 24) * (colZ / 35), 0.35, 1.0);
 
-      const rawLat = fBeam * fColCoverLat * (0.30 * fKvpLat + 0.26 * fTimeLat + 0.22 * fSidLat + 0.22 * fMasLat) * fKvpLat * fTimeLat * fSidLat * fMasLat * fGridLat;
+      const rawLat = fBeam * fColCoverLat * (0.36 * fKvpLat + 0.34 * fTimeLat + 0.30 * fSidLat) * fKvpLat * fTimeLat * fSidLat * fGridLat;
       const scenLatPenalty = isLatRotErr ? 0.505 : (isScapOver ? 0.524 : (isExpErr ? 0.60 : 1.0));
-      fracDetectPct = Math.round(clamp(Math.pow(rawLat, 0.46) * 103 * scenLatPenalty, 0, 100));
+      const baseLatScore = Math.round(clamp(Math.pow(rawLat, 0.46) * 100 * scenLatPenalty, 0, 100));
+      fracDetectPct = Math.round(clamp(Math.min(baseLatScore - expPenalty, expCap), 0, 100));
 
       if (isLatRotErr) {
         reasons.push(`<b>Erro 2 no Perfil (Ortostase Direita + Rotação 16° · DOFi cardíaca ${dofiHeartCm} cm)</b>: apoiar o lado direito afasta o coração esquerdo do receptor gerando <b>magnificação cardíaca (falsa cardiomegalia)</b>, e a obliquidade causa <b>duplicação dos arcos costais posteriores e das cúpulas diafragmáticas</b>`);
@@ -1431,16 +1576,30 @@
       if (absOff > 12.5) {
         reasons.push(`o feixe passou fora do plano médio coronal em <b>T7</b> (offset = ${rcOffsetCm >= 0 ? '+' : ''}${rcOffsetCm.toFixed(0)} cm) — centralize o RC`);
       } else {
-        if (kvp < 110) {
-          reasons.push(`<b>${kvp} kVp é baixo para Perfil Esquerdo</b>: a espessura látero-lateral exige <b>115–125 kVp (ideal 120 kVp)</b> para penetrar os espaços retroesternal/retrocardíaco e mostrar o <b>sinal da coluna</b>`);
+        if (expSeverity === 'critical') {
+          if (isOverExp) {
+            reasons.push(`<b>superexposição severa (${mas} mAs · DI ${diStr} · ${Math.round(relExpPct)}% do alvo)</b> com saturação/queima da imagem radiolúcida e <b>violação crítica de dose (ALARA)</b> — reduza para <b>${targetMas} mAs</b>`);
+          } else {
+            reasons.push(`<b>subexposição severa (${mas} mAs · DI ${diStr} · ${Math.round(relExpPct)}% do alvo)</b> com <b>ruído quântico extremo (moteado)</b> comprometendo o espaço retrocardíaco e a coluna — ajuste para <b>${targetMas} mAs</b>`);
+          }
+        } else if (expSeverity === 'moderate') {
+          if (isOverExp) {
+            reasons.push(`<b>superexposição moderada (${mas} mAs · DI ${diStr})</b> escurece excessivamente o espaço retroesternal e eleva a dose ao paciente (ALARA) — ideal <b>${targetMas} mAs</b>`);
+          } else {
+            reasons.push(`<b>subexposição moderada (${mas} mAs · DI ${diStr})</b> aumenta o ruído quântico sobre a coluna torácica — ajuste para <b>${targetMas} mAs</b>`);
+          }
+        } else if (expSeverity === 'mild') {
+          if (isOverExp) {
+            reasons.push(`<b>dose levemente elevada (${mas} mAs · DI ${diStr})</b> fora da faixa ideal (ALARA) — ajuste para <b>${targetMas} mAs</b>`);
+          } else {
+            reasons.push(`<b>subexposição leve (${mas} mAs · DI ${diStr})</b> reduz a relação sinal-ruído — ajuste para <b>${targetMas} mAs</b>`);
+          }
+        }
+        if (kvp < 115) {
+          reasons.push(`<b>${kvp} kVp é baixo para Perfil Esquerdo</b>: a espessura látero-lateral exige <b>115–125 kVp (ideal ${targetKv} kVp)</b> para penetrar os espaços retroesternal/retrocardíaco e mostrar o <b>sinal da coluna</b>`);
         }
         if (expTimeMs > 35) {
-          reasons.push(`<b>tempo longo (${expTimeMs.toFixed(0)} ms)</b> gera borramento cinético do coração e hilos pulmonares — use <b>400–600 mA e 10 mAs (≤ 25 ms)</b>`);
-        }
-        if (mas < 6) {
-          reasons.push(`<b>mAs baixo (${mas} mAs)</b> causa subexposição e ruído quântico sobre a coluna torácica — aumente para <b>8–14 mAs (ideal 10 mAs)</b>`);
-        } else if (mas > 18) {
-          reasons.push(`<b>mAs excessivo (${mas} mAs)</b> superexpõe o espaço retroesternal — reduza para <b>~10 mAs</b>`);
+          reasons.push(`<b>tempo longo (${expTimeMs.toFixed(0)} ms)</b> gera borramento cinético do coração e hilos pulmonares — use <b>400 mA e ${targetMas} mAs (20 ms)</b>`);
         }
         if (sid < 165) {
           reasons.push(`<b>DFoFi curta (${sid} cm) ${isSupine ? 'na Mesa' : 'no Mural'}</b> amplia a silhueta cardíaca — mantenha <b>Bucky Mural (90°) e DFoFi 180 cm</b>`);
@@ -1449,24 +1608,20 @@
           reasons.push(`<b>Angulação do tubo (${deltaDeg >= 0 ? '+' : ''}${deltaDeg.toFixed(1).replace('.', ',')}°)</b> inclina as estruturas torácicas e altera a projeção do Raio Central`);
         }
         if (!grid) {
-          reasons.push(`<b>Grade Antidifusora desligada</b>: em 120 kVp lateral o espalhamento Compton apaga os seios costofrênicos posteriores`);
+          reasons.push(`<b>Grade Antidifusora desligada</b>: em ${targetKv} kVp lateral o espalhamento Compton apaga os seios costofrênicos posteriores`);
         }
         if (colX < 24 || colZ < 35) {
           reasons.push(`colimação fechada demais (<b>${colX}×${colZ} cm</b>) corta o esterno ou os seios costofrênicos posteriores — use <b>28×43 cm</b>`);
         }
       }
 
-      if (reasons.length === 0) {
-        fracMsgEl.innerHTML = `<b>Padrão Ouro Perfil Esquerdo (${fracDetectPct}%):</b> Lado esquerdo no mural (coração próximo ao detector) + braços elevados + <b>${kvp} kVp</b> + <b>${expTimeMs.toFixed(0)} ms (${mas} mAs)</b> demonstram espaços retroesternal e retrocardíaco, cúpulas diafragmáticas e seio costofrênico posterior!`;
-      } else {
-        fracMsgEl.innerHTML = `<b>Alerta Perfil Esquerdo (${fracDetectPct}%):</b> ${reasons.join('; ')}.`;
-      }
-
-      if (kvp >= 112) tags.push(`<span class="ptag ok">${kvp} kVp (Penetração Lateral)</span>`);
+      if (kvp >= 115) tags.push(`<span class="ptag ok">${kvp} kVp (Penetração Lateral)</span>`);
       else tags.push(`<span class="ptag err">${kvp} kVp Baixo (Subpenetrado)</span>`);
 
-      if (expTimeMs <= 35 && mas >= 6 && mas <= 18) tags.push(`<span class="ptag ok">${mas} mAs · ${expTimeMs.toFixed(0)} ms</span>`);
-      else tags.push(`<span class="ptag err">${mas} mAs · ${expTimeMs.toFixed(0)} ms</span>`);
+      if (expTimeMs <= 35) tags.push(`<span class="ptag ok">Tempo ${expTimeMs.toFixed(0)} ms (Coração Nítido)</span>`);
+      else tags.push(`<span class="ptag err">Tempo ${expTimeMs.toFixed(0)} ms (Borramento Cinético)</span>`);
+
+      tags.push(expTagHtml);
 
       if (receptor === 'wall' && sid >= 165) tags.push(`<span class="ptag ok">Mural ${sid} cm · Esq. Encostado</span>`);
       else if (receptor === 'wall' && sid < 165) tags.push(`<span class="ptag warn">DFoFi curta (${sid} cm) no Mural</span>`);
@@ -1474,8 +1629,8 @@
 
     } else {
       // ==================== AVALIAÇÃO CLÍNICA CONTEXTUAL: TÓRAX PA / AP DECÚBITO (BONTRAGER CAP. 2) ====================
-      prevBadgeEl.textContent = isSupine ? 'TÓRAX AP (DECÚBITO)' : 'Bontrager Cap. 2 · Tórax PA';
-      fracTitleEl.textContent = isSupine ? 'Qualidade Diagnóstica — TÓRAX AP (DECÚBITO) (0% a 100%)' : 'Qualidade Diagnóstica Torácica PA (0% a 100%)';
+      if (prevBadgeEl) prevBadgeEl.textContent = isSupine ? 'TÓRAX AP (DECÚBITO)' : 'Bontrager Cap. 2 · Tórax PA';
+      if (fracTitleEl) fracTitleEl.textContent = isSupine ? 'Qualidade Diagnóstica — TÓRAX AP (DECÚBITO) (0% a 100%)' : 'Qualidade Diagnóstica Torácica PA (0% a 100%)';
 
       // 1. Alta Tensão (105–125 kVp, ideal 115 kVp): transparência costal e escala longa de cinzas para ver o parênquima pulmonar
       const fKvpTh = kvp >= 105
@@ -1485,24 +1640,21 @@
       const fTimeTh = expTimeMs <= 25
         ? 1.0
         : Math.max(0.18, 1.0 - clamp((expTimeMs - 25) / 140, 0, 0.82));
-      // 3. Ausência de superexposição pulmonar (mAs baixo: 2 a 8 mAs, ideal 4 mAs)
-      const fMasTh = (mas >= 2 && mas <= 8)
-        ? 1.0
-        : (mas < 2 ? 0.65 : Math.max(0.16, 1.0 - clamp((mas - 8) / 32, 0, 0.84)));
-      // 4. Telerradiografia com DFoFi de 180 cm em Bucky Mural (90°): evita ampliação cardíaca (cardiomegalia falsa)
+      // 3. Telerradiografia com DFoFi de 180 cm em Bucky Mural (90°): evita ampliação cardíaca (cardiomegalia falsa)
       const fSidTh = (sid >= 165 ? 1.0 : 0.45 + 0.55 * clamp((sid - 100) / 65, 0, 1)) * (receptor === 'wall' ? 1.0 : 0.72);
-      // 5. Grade Antidifusora ligada e cobertura de colimação (35×43 cm)
+      // 4. Grade Antidifusora ligada e cobertura de colimação (35×43 cm)
       const fGridTh = grid ? 1.0 : 0.36;
       const fColCoverTh = (colX >= 30 && colZ >= 35) ? 1.0 : clamp((colX / 30) * (colZ / 35), 0.35, 1.0);
 
-      const rawTh = fBeam * fColCoverTh * (0.30 * fKvpTh + 0.28 * fTimeTh + 0.22 * fSidTh + 0.20 * fMasTh) * fKvpTh * fTimeTh * fSidTh * fMasTh * fGridTh;
-      const scenPaPenalty = isSupine ? 0.48 : (isExpErr ? 0.58 : (isScapOver ? 0.68 : 1.0));
-      fracDetectPct = Math.round(clamp(Math.pow(rawTh, 0.46) * 103 * scenPaPenalty, 0, 100));
+      const rawTh = fBeam * fColCoverTh * (0.36 * fKvpTh + 0.34 * fTimeTh + 0.30 * fSidTh) * fKvpTh * fTimeTh * fSidTh * fGridTh;
+      const scenPaPenalty = isSupine ? 0.48 : (isExpErr ? 0.46 : (isScapOver ? 0.68 : 1.0));
+      const basePaScore = Math.round(clamp(Math.pow(rawTh, 0.46) * 100 * scenPaPenalty, 0, 100));
+      fracDetectPct = Math.round(clamp(Math.min(basePaScore - expPenalty, expCap), 0, 100));
 
       if (isSupine) {
         reasons.push(`<b>Decúbito AP na Mesa (DOFi cardíaca ~14 cm · ${sid} cm)</b>: compressão visceral eleva o diafragma (~8 costelas), redistribui vasos para os ápices (cefalização) e gera <b>cardiomegalia falsa</b> pelo coração anterior longe do detector`);
       } else if (isExpErr) {
-        reasons.push('<b>Erro 1 (Sem 2ª Inspiração / Expiração)</b>: apenas 7–8 costelas posteriores visíveis, <b>perda da radiotransparência da traqueia e brônquios</b> (calibre estreitado e opacidade mediastinal sem ar escuro), cúpulas diafragmáticas elevadas, bases pulmonares hipoventiladas e coração alargado');
+        reasons.push('<b>Erro 1 (Sem 2ª Inspiração + Rotação PA)</b>: apenas 7–8 costelas posteriores visíveis, <b>perda da radiotransparência da traqueia e brônquios</b>, cúpulas diafragmáticas elevadas e bases hipoventiladas, somados à <b>rotação do tronco com assimetria das articulações esternoclaviculares (clavículas desalinhadas em relação aos processos espinhosos)</b> e distorção do mediastino');
       } else if (isScapOver) {
         reasons.push('<b>Erro 3 (Braços Soltos + Queixo Baixo)</b>: bordas mediais das <b>escápulas invadem</b> os pulmões e o <b>mento em "U" (queixo baixo) sobrepõe</b> os ápices pulmonares');
       }
@@ -1510,11 +1662,30 @@
       if (absOff > 12.5) {
         reasons.push(`o feixe passou fora do centro do <b>Tórax em T7</b> (offset = ${rcOffsetCm >= 0 ? '+' : ''}${rcOffsetCm.toFixed(0)} cm) — centralize o RC`);
       } else {
+        if (expSeverity === 'critical') {
+          if (isOverExp) {
+            reasons.push(`<b>superexposição severa (${mas} mAs · DI ${diStr} · ${Math.round(relExpPct)}% do alvo)</b> com saturação/queima da imagem radiolúcida e <b>dose excessiva ao paciente (ALARA)</b> — reduza para <b>4 mAs</b>`);
+          } else {
+            reasons.push(`<b>subexposição severa (${mas} mAs · DI ${diStr} · ${Math.round(relExpPct)}% do alvo)</b> com <b>ruído quântico extremo (moteado)</b> impossibilitando avaliação confiável do parênquima — ajuste para <b>4 mAs</b>`);
+          }
+        } else if (expSeverity === 'moderate') {
+          if (isOverExp) {
+            reasons.push(`<b>superexposição moderada (${mas} mAs · DI ${diStr})</b> escurece excessivamente os campos pulmonares e eleva a dose (ALARA) — ideal <b>4 mAs</b>`);
+          } else {
+            reasons.push(`<b>subexposição moderada (${mas} mAs · DI ${diStr})</b> gera ruído quântico (moteado) sobre o parênquima — ajuste para <b>4 mAs</b>`);
+          }
+        } else if (expSeverity === 'mild') {
+          if (isOverExp) {
+            reasons.push(`<b>dose levemente elevada (${mas} mAs · DI ${diStr})</b> acima do protocolo ALARA — ideal <b>4 mAs</b>`);
+          } else {
+            reasons.push(`<b>subexposição leve (${mas} mAs · DI ${diStr})</b> aumenta discretamente o ruído quântico — ideal <b>4 mAs</b>`);
+          }
+        }
         if (kvp < 100) {
           reasons.push(`<b>${kvp} kVp é baixo para Tórax PA</b>: o predomínio Fotoelétrico deixa as <b>costelas brancas e opacas</b> sobre os pulmões e não penetra o mediastino — use <b>105–125 kVp (ideal 115 kVp)</b>`);
         }
-        if (expTimeMs > 25 || mas > 8) {
-          reasons.push(`<b>tempo/carga altos (${expTimeMs.toFixed(0)} ms · ${mas} mAs em ${curMa} mA)</b> borram a <b>silhueta cardíaca</b> pelos batimentos e superexpõem o pulmão — use <b>400–600 mA e 4 mAs (10 ms)</b>`);
+        if (expTimeMs > 25) {
+          reasons.push(`<b>tempo longo (${expTimeMs.toFixed(0)} ms em ${curMa} mA)</b> borra a <b>silhueta cardíaca</b> pelos batimentos — use <b>400–600 mA e 4 mAs (≤ 10 ms)</b>`);
         }
         if (sid < 165) {
           reasons.push(`<b>DFoFi curta (${sid} cm) ${isSupine ? 'na Mesa' : 'no Mural'}</b> aumenta a magnificação geométrica do coração gerando <b>cardiomegalia falsa</b> — mantenha <b>DFoFi 180 cm</b>`);
@@ -1530,60 +1701,88 @@
         }
       }
 
-      if (reasons.length === 0) {
-        fracMsgEl.innerHTML = `<b>Padrão Ouro Tórax PA (${fracDetectPct}%):</b> 2ª inspiração (10–11 costelas), seios costofrênicos em "V" livres, mãos no quadril abduzindo escápulas, <b>${kvp} kVp</b> + <b>${expTimeMs.toFixed(0)} ms</b> em <b>${curMa} mA</b> + <b>DFoFi ${sid} cm</b>!`;
-      } else {
-        fracMsgEl.innerHTML = `<b>Alerta Clínico ${isSupine ? 'TÓRAX AP (DECÚBITO)' : 'Tórax PA'} (${fracDetectPct}%):</b> ${reasons.join('; ')}.`;
-      }
-
       if (kvp >= 105) tags.push(`<span class="ptag ok">${kvp} kVp (Transparência Costal)</span>`);
       else tags.push(`<span class="ptag err">${kvp} kVp Baixo (Costelas Opacas)</span>`);
 
-      if (expTimeMs <= 25 && mas <= 8) tags.push(`<span class="ptag ok">Tempo ${expTimeMs.toFixed(0)} ms (Coração Nítido)</span>`);
+      if (expTimeMs <= 25) tags.push(`<span class="ptag ok">Tempo ${expTimeMs.toFixed(0)} ms (Coração Nítido)</span>`);
       else tags.push(`<span class="ptag err">Tempo ${expTimeMs.toFixed(0)} ms (Borramento Cardíaco)</span>`);
+
+      tags.push(expTagHtml);
 
       if (receptor === 'wall' && sid >= 165) tags.push(`<span class="ptag ok">Mural ${sid} cm (Sem Cardiomegalia)</span>`);
       else if (receptor === 'wall' && sid < 165) tags.push(`<span class="ptag warn">DFoFi curta (${sid} cm) no Mural</span>`);
       else if (isSupine && sid < 165) tags.push(`<span class="ptag warn">DFoFi curta (${sid} cm) na Mesa</span>`);
     }
 
+    // Regra absoluta para selo 'Padrão Ouro', título de 'Rejeição Técnica' e cores da barra/card
+    const hasAnyAlert = reasons.length > 0 || expSeverity !== 'ideal' || absDI > 1.0 || expTimeMs > maxTimeMs || !grid || isSupine || isLatRotErr || isExpErr || isScapOver || absOff > 4.5;
+    const isExpRejection = (fracDetectPct < 50 && expSeverity !== 'ideal') || expSeverity === 'critical';
+    const isGoldStandard = fracDetectPct >= 92 && !hasAnyAlert && !isExpRejection;
+
+    if (fracMsgEl) {
+      if (isGoldStandard) {
+        if (isLatProj) {
+          fracMsgEl.innerHTML = `<b>Padrão Ouro Perfil Esquerdo (${fracDetectPct}%):</b> Lado esquerdo no mural (coração próximo ao detector) + braços elevados + <b>${kvp} kVp</b> + <b>${expTimeMs.toFixed(0)} ms (${mas} mAs · DI ${diStr})</b> demonstram espaços retroesternal e retrocardíaco, cúpulas diafragmáticas e seio costofrênico posterior!`;
+        } else {
+          fracMsgEl.innerHTML = `<b>Padrão Ouro Tórax PA (${fracDetectPct}%):</b> 2ª inspiração (10–11 costelas), ${pathology === 'pneumonia' ? 'seios costofrênicos incluídos' : 'seios costofrênicos em "V" livres'}, mãos no quadril abduzindo escápulas, <b>${kvp} kVp</b> + <b>${expTimeMs.toFixed(0)} ms (${mas} mAs · DI ${diStr})</b> em <b>${curMa} mA</b> + <b>DFoFi ${sid} cm</b>!`;
+        }
+      } else if (isExpRejection) {
+        const rejDetail = reasons.length > 0
+          ? reasons.join('; ')
+          : (isOverExp
+            ? `<b>superexposição severa (${mas} mAs · DI ${diStr})</b> com saturação/queima da imagem e dose excessiva ao paciente (ALARA)`
+            : `<b>subexposição severa (${mas} mAs · DI ${diStr})</b> com ruído quântico (moteado) comprometendo o diagnóstico`);
+        fracMsgEl.innerHTML = `<b>Rejeição Técnica — Exame Não Diagnóstico (${fracDetectPct}%):</b> ${rejDetail}.`;
+      } else {
+        const ctxName = isLatProj ? 'Perfil Esquerdo' : (isSupine ? 'TÓRAX AP (DECÚBITO)' : 'Tórax PA');
+        fracMsgEl.innerHTML = `<b>Alerta Clínico ${ctxName} (${fracDetectPct}%):</b> ${reasons.join('; ')}.`;
+      }
+    }
+
     if (isSupine) tags.push('<span class="ptag err">TÓRAX AP (DECÚBITO) · Elevação Diafragmática Visceral + Coração Longe do RI</span>');
     else if (isLatRotErr) tags.push('<span class="ptag err">Erro 2: Ortostase Direita (DOFi 14 cm) + Rotação · Falsa Cardiomegalia + Costelas Duplicadas</span>');
+    else if (isExpErr && !isLatProj) {
+      tags.push('<span class="ptag err">Erro 1: Expiração (7–8 Costelas · Traqueia sem Radiotransparência)</span>');
+      tags.push('<span class="ptag err">Rotação PA (Clavículas Assimétricas)</span>');
+    }
     else if (isExpErr) tags.push('<span class="ptag err">Erro 1: Expiração (7–8 Costelas · Traqueia sem Radiotransparência)</span>');
-    else if (isScapOver && activeProjRegion === 'thorax_lat') tags.push('<span class="ptag err">Erro 3 no Perfil (Braços Abaixados): Úmero Sobreposto nos Ápices e Espaço Retroesternal</span>');
+    else if (isScapOver && isLatProj) tags.push('<span class="ptag err">Erro 3 no Perfil (Braços Abaixados): Úmero Sobreposto nos Ápices e Espaço Retroesternal</span>');
     else if (isScapOver) tags.push('<span class="ptag err">Erro 3: Escápulas nos Pulmões + Queixo em "U" nos Ápices</span>');
-    else tags.push('<span class="ptag ok">2ª Inspiração (10 Costelas) · Seios Costofrênicos Livres</span>');
+    else tags.push(`<span class="ptag ok">2ª Inspiração (10 Costelas) · Seios Costofrênicos ${pathology === 'pneumonia' ? 'Incluídos' : 'Livres'}</span>`);
     if (Math.abs(deltaDeg) >= 5) tags.push(`<span class="ptag warn">Angulação RC ${deltaDeg >= 0 ? '+' : ''}${deltaDeg.toFixed(1).replace('.', ',')}°</span>`);
 
-    // Atualiza barra e cor do indicador contextual (0% a 100%)
-    fracPctEl.textContent = `${fracDetectPct}%`;
-    fracBarEl.style.width = `${fracDetectPct}%`;
+    // Atualiza barra e cor do indicador contextual (0% a 100%):
+    // Verde apenas para >= 92% sem erros críticos; Amarelo/Âmbar para 60%–91%; Vermelho para < 60% ou não diagnóstico
+    if (fracPctEl) fracPctEl.textContent = `${fracDetectPct}%`;
+    if (fracBarEl) fracBarEl.style.width = `${fracDetectPct}%`;
 
-    if (fracDetectPct >= 75) {
-      fracPctEl.style.color = 'var(--green)';
-      fracBarEl.style.background = 'linear-gradient(90deg, #128052, #39ff9f)';
-      fracBarEl.style.boxShadow = '0 0 8px #39ff9f';
-      fracMsgEl.className = 'frac-msg ok';
-    } else if (fracDetectPct >= 42) {
-      fracPctEl.style.color = 'var(--amber)';
-      fracBarEl.style.background = 'linear-gradient(90deg, #b87800, #ffb020)';
-      fracBarEl.style.boxShadow = '0 0 8px #ffb020';
-      fracMsgEl.className = 'frac-msg warn';
-    } else {
-      fracPctEl.style.color = 'var(--red)';
-      fracBarEl.style.background = 'linear-gradient(90deg, #a81028, #ff3b5c)';
-      fracBarEl.style.boxShadow = '0 0 8px #ff3b5c';
-      fracMsgEl.className = 'frac-msg err';
+    const isRedTier = fracDetectPct < 60 || isExpRejection;
+    const isGreenTier = fracDetectPct >= 92 && !hasAnyAlert && !isRedTier;
+    const isOrangeMod = !isRedTier && !isGreenTier && expSeverity === 'moderate';
+
+    const qualColor = isGreenTier ? 'var(--green)' : (isRedTier ? 'var(--red)' : 'var(--amber)');
+    const qualBg = isGreenTier
+      ? 'linear-gradient(90deg, #128052, #39ff9f)'
+      : (isRedTier
+        ? 'linear-gradient(90deg, #a81028, #ff3b5c)'
+        : (isOrangeMod ? 'linear-gradient(90deg, #c65300, #ff8c2b)' : 'linear-gradient(90deg, #b87800, #ffb020)'));
+    const qualShadow = isGreenTier ? '0 0 8px #39ff9f' : (isRedTier ? '0 0 8px #ff3b5c' : '0 0 8px #ffb020');
+    const qualCls = isGreenTier ? 'frac-msg ok' : (isRedTier ? 'frac-msg err' : 'frac-msg warn');
+    if (fracPctEl) fracPctEl.style.color = qualColor;
+    if (fracBarEl) {
+      fracBarEl.style.background = qualBg;
+      fracBarEl.style.boxShadow = qualShadow;
     }
+    if (fracMsgEl) fracMsgEl.className = qualCls;
     const pipRegEl = $('mobilePipReg'), pipQualEl = $('mobilePipQual'), pipBoxEl = $('mobilePip');
-    if (pipRegEl) pipRegEl.textContent = activeProjRegion === 'thorax_lat' ? 'Perfil' : (isSupine ? 'AP Dec.' : 'PA');
+    if (pipRegEl) pipRegEl.textContent = isLatProj ? 'Perfil' : (isSupine ? 'AP Dec.' : 'PA');
     if (pipQualEl) {
       pipQualEl.textContent = `${fracDetectPct}%`;
-      pipQualEl.style.color = fracPctEl.style.color;
+      pipQualEl.style.color = qualColor;
     }
-    if (pipBoxEl) pipBoxEl.style.borderColor = fracPctEl.style.color;
+    if (pipBoxEl) pipBoxEl.style.borderColor = qualColor;
 
-    const maxIdealColX = activeProjRegion === 'thorax_lat' ? 32 : 38;
+    const maxIdealColX = isLatProj ? 32 : 38;
     if (colX <= maxIdealColX && colZ <= 43) {
       tags.push(`<span class="ptag ok">Colimação Torácica ${colX}×${colZ} cm (ALARA)</span>`);
     } else {
@@ -1598,46 +1797,52 @@
       tags.push('<span class="ptag ok">RC Centralizado em T7</span>');
     }
 
-    $('previewTags').innerHTML = tags.join('');
-    $('detOverlay').innerHTML = `${projShort} · ${kvp} kVp · ${curMa} mA × ${expTimeMs.toFixed(0)} ms = ${mas} mAs · Foco ${focus === 'fine' ? '0,6' : '1,2'} mm<br>${receptor === 'wall' ? 'Bucky Mural (90°)' : 'Mesa Bucky (0°)'} · DFoFi ${sid} cm · Colim. ${colX}×${colZ} cm · Qualidade: ${fracDetectPct}%`;
+    if (pathology !== 'normal' && PATHOLOGY_INFO[pathology]) {
+      tags.push(`<span class="ptag path">${PATHOLOGY_INFO[pathology].tagLabel}</span>`);
+    }
 
-    // Atualiza métricas estimadas em tempo real (incluindo o impacto físico da Colimação no SPR e Contraste)
-    const estContrast = absOff > 13.5 ? 0 : clamp((boneContrast * (grid ? 1 : (0.52 + 0.18 * (1 - areaFrac)))) * 100, 8, 98);
-    const estSPR = (0.9 + 0.9 * kvNorm) * colScatterFactor * (grid ? 0.16 : 1.0);
-    const estEI = Math.round(exposureFactor * 360);
-    const estDI = 10 * Math.log10(Math.max(10, estEI) / EI_TARGET);
-    $('rEI').textContent = fmt(estEI);
-    $('rDI').textContent = (estDI >= 0 ? '+' : '') + estDI.toFixed(1);
-    $('rCon').textContent = estContrast.toFixed(0) + ' %';
-    $('rSPR').textContent = estSPR.toFixed(2);
+    const pathOverlayNote = pathology !== 'normal' && PATHOLOGY_INFO[pathology] ? ` · ${PATHOLOGY_INFO[pathology].badge}` : '';
+    setHtml('previewTags', tags.join(''));
+    setHtml('detOverlay', `${projShort} · ${kvp} kVp · ${curMa} mA × ${expTimeMs.toFixed(0)} ms = ${mas} mAs · Foco ${focus === 'fine' ? '0,6' : '1,2'} mm<br>${receptor === 'wall' ? 'Bucky Mural (90°)' : 'Mesa Bucky (0°)'} · DFoFi ${sid} cm · Colim. ${colX}×${colZ} cm · Qualidade: ${fracDetectPct}%${pathOverlayNote}`);
+
+    // Atualiza métricas estimadas em tempo real (EI, DI, Contraste e SPR coerentes com a avaliação acima)
+    setText('rEI', fmt(estEI));
+    setText('rDI', diStr);
+    setText('rCon', estContrast.toFixed(0) + ' %');
+    setText('rSPR', estSPR.toFixed(2));
 
     const msg = $('diMsg');
-    const maxExpMsg = activeProjRegion === 'thorax_lat' ? 35 : 25;
-    if (absOff > 13.5) {
-      msg.className = 'di-msg hi';
-      msg.textContent = `Feixe angulado passou fora de ${regShort} (offset = ${rcOffsetCm >= 0 ? '+' : ''}${rcOffsetCm.toFixed(1).replace('.', ',')} cm): ative "Travar RC no Centro Anatômico"!`;
-    } else if (kvp < 95 || expTimeMs > maxExpMsg) {
-      msg.className = 'di-msg hi';
-      msg.textContent = `Tórax inadequado: ${kvp < 95 ? `${kvp} kVp deixa costelas opacas sobre o pulmão` : ''}${kvp < 95 && expTimeMs > maxExpMsg ? ' e ' : ''}${expTimeMs > maxExpMsg ? `tempo de ${expTimeMs.toFixed(0)} ms borra a silhueta cardíaca` : ''}. Clique em "Aplicar Técnica Padrão"!`;
-    } else if (absOff > 4.5) {
-      msg.className = 'di-msg lo';
-      msg.textContent = `${regShort} deslocado para a borda (offset = ${rcOffsetCm >= 0 ? '+' : ''}${rcOffsetCm.toFixed(1).replace('.', ',')} cm) com alongamento de ${elongation.toFixed(2).replace('.', ',')}×.`;
-    } else if (exposureFactor > 2.3) {
-      msg.className = 'di-msg hi';
-      if (sid < 140 && mas >= 3.5) {
-        msg.textContent = `Superexposição física pela Lei 1/d² em ${sid} cm (${mas} mAs = ${curMa} mA × ${expTimeMs.toFixed(0)} ms): EI/DI acusam dose elevada; compensação parcial de janela DR preserva a anatomia.`;
+    if (msg) {
+      if (absOff > 13.5) {
+        msg.className = 'di-msg hi';
+        msg.textContent = `Feixe angulado passou fora de ${regShort} (offset = ${rcOffsetCm >= 0 ? '+' : ''}${rcOffsetCm.toFixed(1).replace('.', ',')} cm): ative "Travar RC no Centro Anatômico"!`;
+      } else if (expSeverity === 'critical') {
+        msg.className = 'di-msg hi';
+        if (isOverExp) {
+          msg.textContent = sid < 140 && mas >= 3.5
+            ? `Superexposição crítica pela Lei 1/d² em ${sid} cm (${mas} mAs · DI ${diStr}): violação ALARA; aumente DFoFi para 180 cm ou reduza o mAs.`
+            : `Superexposição crítica (${mas} mAs · DI ${diStr} · ${Math.round(relExpPct)}% do alvo): imagem queimada/saturada e dose excessiva (ALARA) — reduza para ${targetMas} mAs.`;
+        } else {
+          msg.textContent = `Subexposição crítica (${mas} mAs · DI ${diStr} · ${Math.round(relExpPct)}% do alvo): ruído quântico extremo (moteado) — aumente para ${targetMas} mAs.`;
+        }
+      } else if (kvp < (isLatProj ? 110 : 100) || expTimeMs > maxTimeMs) {
+        msg.className = 'di-msg hi';
+        msg.textContent = `Tórax inadequado: ${kvp < (isLatProj ? 110 : 100) ? `${kvp} kVp deixa costelas opacas sobre o pulmão` : ''}${kvp < (isLatProj ? 110 : 100) && expTimeMs > maxTimeMs ? ' e ' : ''}${expTimeMs > maxTimeMs ? `tempo de ${expTimeMs.toFixed(0)} ms borra a silhueta cardíaca` : ''}. Clique em "Aplicar Técnica Padrão"!`;
+      } else if (expSeverity === 'moderate' || expSeverity === 'mild') {
+        msg.className = 'di-msg lo';
+        msg.textContent = isOverExp
+          ? `${expSeverity === 'moderate' ? 'Superexposição moderada' : 'Dose levemente elevada'} (${mas} mAs · DI ${diStr}): fora do alvo ALARA — ajuste para ${targetMas} mAs.`
+          : `${expSeverity === 'moderate' ? 'Subexposição moderada' : 'Subexposição leve'} (${mas} mAs · DI ${diStr}): ruído quântico aumentado — ajuste para ${targetMas} mAs.`;
+      } else if (absOff > 4.5) {
+        msg.className = 'di-msg lo';
+        msg.textContent = `${regShort} deslocado para a borda (offset = ${rcOffsetCm >= 0 ? '+' : ''}${rcOffsetCm.toFixed(1).replace('.', ',')} cm) com alongamento de ${elongation.toFixed(2).replace('.', ',')}×.`;
+      } else if (!grid) {
+        msg.className = 'di-msg lo';
+        msg.textContent = `Grade desligada: fótons vermelhos (Compton) geram névoa cinza (fog). Colimação ${colX}×${colZ} cm reduz área irradiada para ${Math.round(areaFrac * 100)}%.`;
       } else {
-        msg.textContent = `Superexposição (${mas} mAs = ${curMa} mA × ${expTimeMs.toFixed(0)} ms): imagem saturada/escura e dose excessiva ao paciente.`;
+        msg.className = 'di-msg ok';
+        msg.textContent = `${regLabel} · ${curMa} mA × ${expTimeMs.toFixed(0)} ms = ${mas} mAs · DI ${diStr} · Colim. ${colX}×${colZ} cm · DFoFi ${sid} cm.`;
       }
-    } else if (effMas <= 4.5) {
-      msg.className = 'di-msg lo';
-      msg.textContent = `Subexposição no detector (DFoFi ${sid} cm reduz intensidade para ${Math.round(invSqFactor * 100)}%): aumente o mAs.`;
-    } else if (!grid) {
-      msg.className = 'di-msg lo';
-      msg.textContent = `Grade desligada: fótons vermelhos (Compton) geram névoa cinza (fog). Colimação ${colX}×${colZ} cm reduz área irradiada para ${Math.round(areaFrac * 100)}%.`;
-    } else {
-      msg.className = 'di-msg ok';
-      msg.textContent = `${regLabel} · ${curMa} mA × ${expTimeMs.toFixed(0)} ms = ${mas} mAs · Colim. ${colX}×${colZ} cm · DFoFi ${sid} cm.`;
     }
   }
 
@@ -1662,18 +1867,18 @@
     const pctPE = clamp(Math.round((peTotal / (peTotal + coTotal)) * 100), 4, 96);
     const pctCO = 100 - pctPE;
 
-    $('physKvpInfo').textContent = `${kvp} kVp (Ē ≈ ${em.toFixed(0)} keV)`;
-    $('theoPE').textContent = `${pctPE}%`;
-    $('theoCO').textContent = `${pctCO}%`;
-    $('barTheoPE').style.width = `${pctPE}%`;
-    $('barTheoCO').style.width = `${pctCO}%`;
+    setText('physKvpInfo', `${kvp} kVp (Ē ≈ ${em.toFixed(0)} keV)`);
+    setText('theoPE', `${pctPE}%`);
+    setText('theoCO', `${pctCO}%`);
+    setWidth('barTheoPE', `${pctPE}%`);
+    setWidth('barTheoCO', `${pctCO}%`);
 
     if (kvp <= 60) {
-      $('theoDesc').innerHTML = `Em <b>${kvp} kVp</b>, domina o <b style="color:#ffd700">Efeito Fotoelétrico (${pctPE}%)</b> nos átomos de Ca do osso: alto contraste radiográfico, porém maior dose absorvida pelo paciente.`;
+      setHtml('theoDesc', `Em <b>${kvp} kVp</b>, domina o <b style="color:#ffd700">Efeito Fotoelétrico (${pctPE}%)</b> nos átomos de Ca do osso: alto contraste radiográfico, porém maior dose absorvida pelo paciente.`);
     } else if (kvp >= 90) {
-      $('theoDesc').innerHTML = `Em <b>${kvp} kVp</b>, domina o <b style="color:#ff2a4b">Efeito Compton (${pctCO}%)</b>: menor contraste (mais tons de cinza) e maior radiação espalhada oblíqua (exige Grade Antidifusora).`;
+      setHtml('theoDesc', `Em <b>${kvp} kVp</b>, domina o <b style="color:#ff2a4b">Efeito Compton (${pctCO}%)</b>: menor contraste (mais tons de cinza) e maior radiação espalhada oblíqua (exige Grade Antidifusora).`);
     } else {
-      $('theoDesc').innerHTML = `Em <b>${kvp} kVp</b>, equilíbrio entre absorção <b style="color:#ffd700">Fotoelétrica (${pctPE}%)</b> no osso e espalhamento <b style="color:#ff2a4b">Compton (${pctCO}%)</b> nos tecidos moles.`;
+      setHtml('theoDesc', `Em <b>${kvp} kVp</b>, equilíbrio entre absorção <b style="color:#ffd700">Fotoelétrica (${pctPE}%)</b> no osso e espalhamento <b style="color:#ff2a4b">Compton (${pctCO}%)</b> nos tecidos moles.`);
     }
 
     // --- Cálculos Geométricos em Tempo Real (DFoFi / SID, Lei do Inverso do Quadrado, Magnificação, Offset e Alongamento) ---
@@ -1692,18 +1897,18 @@
     const rcOffsetCm = (tubePos - buckyPos) + sid * Math.tan(deltaRad);
     const elongation = (1 / Math.max(0.32, Math.cos(deltaRad))) * (1 + 0.25 * Math.abs(Math.tan(deltaRad)));
 
-    $('invSqOut').textContent = `${invSqPct.toFixed(1).replace('.', ',')}%`;
-    $('barInvSq').style.width = `${clamp(invSqPct, 5, 100)}%`;
+    setText('invSqOut', `${invSqPct.toFixed(1).replace('.', ',')}%`);
+    setWidth('barInvSq', `${clamp(invSqPct, 5, 100)}%`);
 
-    $('magOut').textContent = `${magFactor.toFixed(2).replace('.', ',')}× (+${magPct.toFixed(1).replace('.', ',')}%)`;
+    setText('magOut', `${magFactor.toFixed(2).replace('.', ',')}× (+${magPct.toFixed(1).replace('.', ',')}%)`);
     const magBarW = clamp(((magPct - 5) / 16) * 100, 10, 100);
-    $('barMag').style.width = `${magBarW}%`;
+    setWidth('barMag', `${magBarW}%`);
 
     const recName = receptor === 'wall' ? 'Bucky Mural (90°)' : 'Mesa Bucky (0°)';
-    $('geoDesc').innerHTML = `Região: <b>${regShort} (${buckyPos >= 0 ? '+' : ''}${buckyPos} cm)</b> · Colimação: <b>${colX}×${colZ} cm (${Math.round(areaFrac * 100)}% área)</b> · Receptor: <b>${recName}</b>.<br>` +
+    setHtml('geoDesc', `Região: <b>${regShort} (${buckyPos >= 0 ? '+' : ''}${buckyPos} cm)</b> · Colimação: <b>${colX}×${colZ} cm (${Math.round(areaFrac * 100)}% área)</b> · Receptor: <b>${recName}</b>.<br>` +
       `DOFi Cardíaca: <b style="color:${receptor === 'table' || isLatRotGeo || sid < 165 ? 'var(--amber)' : 'var(--green)'}">${dofiHeartCm} cm</b> (Magnif. Coração: <b>${magHeart.toFixed(2).replace('.', ',')}× · +${magHeartPct.toFixed(1).replace('.', ',')}%</b>) · ` +
       `Offset RC: <b style="color:${Math.abs(rcOffsetCm) > 4.5 ? 'var(--amber)' : 'var(--green)'}">${rcOffsetCm >= 0 ? '+' : ''}${rcOffsetCm.toFixed(1).replace('.', ',')} cm</b> · ` +
-      `Alongamento: <b style="color:var(--cyan)">${elongation.toFixed(2).replace('.', ',')}× (+${Math.round((elongation - 1) * 100)}%)</b>.`;
+      `Alongamento: <b style="color:var(--cyan)">${elongation.toFixed(2).replace('.', ',')}× (+${Math.round((elongation - 1) * 100)}%)</b>.`);
   }
 
     return {
@@ -1712,7 +1917,6 @@
       sampleEnergy,
       meanEnergy,
       materialAt: (x, y, z) => materialAt(x, y, z, engine3d),
-      drawSpectrum,
       updatePreviewRadiograph,
       updatePhysicsReport,
     };
@@ -1753,6 +1957,7 @@
     MA_STATIONS,
     REGION_DEFS,
     SCENARIO_INFO,
+    PATHOLOGY_INFO,
     EDU_TOPICS,
     clamp,
     rand,
@@ -1761,6 +1966,7 @@
     gauss,
     heel,
     normalizeScenario,
+    normalizePathology,
     resetStats,
     getMa,
     createInitialState,
