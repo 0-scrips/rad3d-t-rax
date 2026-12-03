@@ -61,16 +61,16 @@
         <div class="reg-grid" id="regionSeg">
           <button type="button" data-region="thorax_pa" class="active">
             <b>Tórax PA (Posteroanterior)</b>
-            <small>180 cm · 115 kVp · 4 mAs (10 ms)</small>
+            <small>180 cm · 115 kVp · 4 mAs (13 ms)</small>
           </button>
           <button type="button" data-region="thorax_lat">
             <b>Tórax Perfil (Lateral Esq.)</b>
-            <small>180 cm · 125 kVp · 8 mAs (20 ms)</small>
+            <small>180 cm · 125 kVp · 8 mAs (27 ms)</small>
           </button>
         </div>
         <button type="button" id="btnPresetTech" class="rc-lock-btn active" title="Aplica automaticamente os parâmetros clínicos padrão da Incidência Torácica selecionada">
           <span>Aplicar Técnica Padrão</span>
-          <i id="presetTechSummary">115kV · 400mA · 4mAs (10ms)</i>
+          <i id="presetTechSummary">115kV · 300mA · 4mAs (13ms)</i>
         </button>
       </div>
 
@@ -106,15 +106,15 @@
       </div>
 
       <div class="ctrl">
-        <div class="ctrl-head"><label for="maSlider">Estação de Corrente (mA)</label><output id="maOut">400 mA</output></div>
-        <input type="range" id="maSlider" min="0" max="7" step="1" value="5" />
+        <div class="ctrl-head"><label for="maSlider">Estação de Corrente (mA)</label><output id="maOut">300 mA</output></div>
+        <input type="range" id="maSlider" min="0" max="7" step="1" value="4" />
         <div class="ma-pills" id="maPills">
           <button type="button" class="ma-pill" data-ma="50">50</button>
           <button type="button" class="ma-pill" data-ma="100">100</button>
           <button type="button" class="ma-pill" data-ma="150">150</button>
           <button type="button" class="ma-pill" data-ma="200">200</button>
-          <button type="button" class="ma-pill" data-ma="300">300</button>
-          <button type="button" class="ma-pill active" data-ma="400">400</button>
+          <button type="button" class="ma-pill active" data-ma="300">300</button>
+          <button type="button" class="ma-pill" data-ma="400">400</button>
           <button type="button" class="ma-pill" data-ma="500">500</button>
           <button type="button" class="ma-pill" data-ma="600">600</button>
         </div>
@@ -151,9 +151,7 @@
       </button>
 
       <div class="heat">
-        <div class="ctrl-head"><label>Calor acumulado no ânodo</label><output id="heatOut">0 %</output></div>
-        <div class="heat-bar"><i id="heatBar"></i></div>
-        <div class="mini-row"><span>Rotor: <b id="rpm">0</b> rpm</span><span>Filamento: <b id="filT">--</b> K</span></div>
+        <div class="mini-row" style="margin-top:0;"><span>Rotor: <b id="rpm">0</b> rpm</span><span>Filamento: <b id="filT">--</b> K</span></div>
         <div class="mini-row" style="margin-top:5px; padding-top:5px; border-top:1px dotted rgba(0,229,255,0.18);">
           <span>Temp. do Óleo: <b id="oilTempOut" style="color:var(--amber);">28 °C</b></span>
           <span>Fole: <b id="bellowsOut" style="color:var(--cyan);">Normal (0%)</b></span>
@@ -254,8 +252,9 @@
     <h2><span class="tag">DATA</span> Telemetria &amp; Qualidade</h2>
 
     <div class="panel-tabs" id="telemetryTabs">
-      <button type="button" class="panel-tab active" data-tab="tabImg">🩻 Imagem &amp; Qualidade</button>
-      <button type="button" class="panel-tab" data-tab="tabPhys">📚 Teoria &amp; Registro</button>
+      <button type="button" class="panel-tab active" data-tab="tabImg">🩻 Imagem</button>
+      <button type="button" class="panel-tab" data-tab="tabPhys">📚 Teoria</button>
+      <button type="button" class="panel-tab" data-tab="tabRefs">📖 Fontes</button>
     </div>
 
     <!-- ABA 1 DIREITA: IMAGEM & QUALIDADE (visível por padrão) -->
@@ -280,6 +279,17 @@
 
         <div id="previewTags"></div>
         <div id="diMsg" class="di-msg">—</div>
+        <div id="latChangesBox" class="lat-changes-box" hidden>
+          <div class="lat-ch-head">
+            <span>Alterações PA → Perfil Esq.</span>
+            <small>Bontrager Cap. 2</small>
+          </div>
+          <ul class="lat-ch-list">
+            <li><b>Receptor (RI):</b> orientação de <i>Horizontal (PA)</i> para <b>Longitudinal</b> (Perfil · colimação 28×43 cm).</li>
+            <li><b>Tensão (kVp):</b> aumento de <b class="hi-a">+10 kVp</b> (115 → 125 kVp) para maior penetração látero-lateral.</li>
+            <li><b>Carga (mAs):</b> duplicação do mAs do PA (<b class="hi-a">4 → 8 mAs</b> · 27 ms em 300 mA).</li>
+          </ul>
+        </div>
       </section>
     </div>
 
@@ -287,19 +297,55 @@
     <div id="tabPhys" class="tab-pane">
       <section>
         <h3>Enciclopédia Radiológica <small>clique para abrir</small></h3>
+        <div class="edu-group-title">⚡ Ampola e Cabeçote · Geração e Componentes</div>
         <div class="edu-grid">
-          <button class="edu-btn" data-topic="thermionic"><span>Emissão Termiônica</span><i>ⓘ</i></button>
-          <button class="edu-btn" data-topic="brems"><span>Freamento (Bremsstrahlung)</span><i>ⓘ</i></button>
-          <button class="edu-btn" data-topic="char"><span>Radiação Característica</span><i>ⓘ</i></button>
-          <button class="edu-btn" data-topic="heel"><span>Efeito Anódico</span><i>ⓘ</i></button>
-          <button class="edu-btn" data-topic="pe"><span>Efeito Fotoelétrico</span><i>ⓘ</i></button>
-          <button class="edu-btn" data-topic="compton"><span>Efeito Compton</span><i>ⓘ</i></button>
+          <button type="button" class="edu-btn" data-topic="thermionic"><span>Emissão Termiônica</span><i>ⓘ</i></button>
+          <button type="button" class="edu-btn" data-topic="brems"><span>Freamento (Bremsstrahlung)</span><i>ⓘ</i></button>
+          <button type="button" class="edu-btn" data-topic="char"><span>Radiação Característica</span><i>ⓘ</i></button>
+          <button type="button" class="edu-btn" data-topic="heel"><span>Efeito Anódico</span><i>ⓘ</i></button>
+          <button type="button" class="edu-btn" data-topic="cathode"><span>Cátodo (−) · 3 Condutores</span><i>ⓘ</i></button>
+          <button type="button" class="edu-btn" data-topic="filament"><span>Filamento · W (Fino/Grosso)</span><i>ⓘ</i></button>
+          <button type="button" class="edu-btn" data-topic="vacuum_glass"><span>Ampola de Vidro (Vácuo)</span><i>ⓘ</i></button>
+          <button type="button" class="edu-btn" data-topic="anode"><span>Ânodo Giratório (+) &amp; Pista</span><i>ⓘ</i></button>
+          <button type="button" class="edu-btn" data-topic="rotor_stator"><span>Rotor (Cu) &amp; Estator</span><i>ⓘ</i></button>
+          <button type="button" class="edu-btn" data-topic="oil"><span>Óleo Mineral Isolante</span><i>ⓘ</i></button>
+          <button type="button" class="edu-btn" data-topic="bellows"><span>Fole de Expansão do Óleo</span><i>ⓘ</i></button>
+          <button type="button" class="edu-btn" data-topic="collimator"><span>Filtro Al · Espelho · Colimador</span><i>ⓘ</i></button>
+        </div>
+
+        <div class="edu-group-title">🩻 Paciente, Grade e Receptor de Imagem</div>
+        <div class="edu-grid">
+          <button type="button" class="edu-btn" data-topic="pe"><span>Efeito Fotoelétrico</span><i>ⓘ</i></button>
+          <button type="button" class="edu-btn" data-topic="compton"><span>Efeito Compton</span><i>ⓘ</i></button>
+          <button type="button" class="edu-btn" data-topic="transmission"><span>Transmissão Direta</span><i>ⓘ</i></button>
+          <button type="button" class="edu-btn" data-topic="grid"><span>Grade Antidifusora (10:1)</span><i>ⓘ</i></button>
+          <button type="button" class="edu-btn" data-topic="detector_dr"><span>Receptor Digital (DR)</span><i>ⓘ</i></button>
+          <button type="button" class="edu-btn" data-topic="bucky_sid"><span>Bucky Mural (180 cm) &amp; Mesa</span><i>ⓘ</i></button>
         </div>
       </section>
 
       <section style="margin-bottom:0;">
         <h3>Registro de eventos</h3>
         <ul id="log"></ul>
+      </section>
+    </div>
+
+    <!-- ABA 3 DIREITA: REFERÊNCIAS BIBLIOGRÁFICAS (ABNT NBR 6023:2018) -->
+    <div id="tabRefs" class="tab-pane">
+      <section style="margin-bottom:0;">
+        <h3>Referências Bibliográficas <small>ABNT NBR 6023</small></h3>
+        <p class="abnt-intro">Base científica, técnica e normativa utilizada na modelagem física, anatômica e radiológica deste simulador:</p>
+        <ul class="abnt-list">
+          <li>BRASIL. Ministério da Saúde. Agência Nacional de Vigilância Sanitária. <b>Instrução Normativa – IN nº 90, de 27 de maio de 2021</b>. Dispõe sobre requisitos sanitários para a garantia da qualidade e da segurança em sistemas de radiografia médica convencional, e dá outras providências. Brasília, DF: ANVISA, 2021.</li>
+          <li>BRASIL. Ministério da Saúde. Agência Nacional de Vigilância Sanitária. <b>Resolução de Diretoria Colegiada – RDC nº 611, de 9 de março de 2022</b>. Estabelece os requisitos sanitários para a organização e o funcionamento de serviços de radiologia diagnóstica ou intervencionista e regulamenta o controle das exposições médicas, ocupacionais e do público decorrentes do uso de tecnologias radiológicas diagnósticas ou intervencionistas. Brasília, DF: ANVISA, 2022.</li>
+          <li>BUSHBERG, Jerrold T. <i>et al.</i> <b>The essential physics of medical imaging</b>. 4th ed. Philadelphia: Wolters Kluwer, 2021.</li>
+          <li>BUSHONG, Stewart Carlyle. <b>Ciência radiológica para tecnólogos</b>: física, biologia e proteção. 11. ed. Rio de Janeiro: GEN Guanabara Koogan, 2020.</li>
+          <li>CONSELHO NACIONAL DE TÉCNICOS EM RADIOLOGIA (CONTER). <b>Resolução CONTER nº 15, de 12 de dezembro de 2011</b>. Reformula o Código de Ética dos Profissionais das Técnicas Radiológicas e revoga a Resolução CONTER nº 06/2006. Brasília, DF: CONTER, 2011.</li>
+          <li>GOODMAN, Lawrence R. <b>Felson’s principles of chest roentgenology</b>: a programmed text. 5th ed. Philadelphia: Elsevier, 2021.</li>
+          <li>HERRING, William. <b>Learning radiology</b>: recognizing the basics. 5th ed. Philadelphia: Elsevier, 2024.</li>
+          <li>LAMPIGNANO, John P.; KENDRICK, Leslie E. <b>Bontrager tratado de posicionamento radiográfico e anatomia associada</b>. 9. ed. Rio de Janeiro: Elsevier, 2018.</li>
+          <li>REED, James C. <b>Chest radiology</b>: patterns and differential diagnoses. 7th ed. Philadelphia: Elsevier, 2019.</li>
+        </ul>
       </section>
     </div>
   </aside>
@@ -2568,8 +2614,8 @@
     const wbBase = new THREE.Mesh(new THREE.BoxGeometry(0.90, 0.14, 1.35), M.metalLight);
     wbBase.position.set(0.38, FLOOR_Y + 0.07, 0);
     wallBucky.add(wbBase);
-    const wbFootPlatform = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.24, 1.65), M.metalDark);
-    wbFootPlatform.position.set(-0.56, FLOOR_Y + 0.12, 0);
+    const wbFootPlatform = new THREE.Mesh(new THREE.BoxGeometry(1.95, 0.24, 1.65), M.metalDark);
+    wbFootPlatform.position.set(-0.92, FLOOR_Y + 0.12, 0);
     wallBucky.add(wbFootPlatform, edges(wbFootPlatform, 0x00e5ff, 0.45));
     const wbColH = 7.6 - FLOOR_Y;
     const wbCol = new THREE.Mesh(new THREE.BoxGeometry(0.38, wbColH, 0.48), M.metalDark);
@@ -3440,8 +3486,8 @@
           meta = {
             badge: 'Erro 1 · Expiração',
             isErr: true,
-            html: '<b>Erro 1 — Sem 2ª Inspiração (Expiração):</b> O diafragma sobe (apenas 7–8 costelas posteriores visíveis), ocorre <b>perda da radiotransparência da traqueia e brônquios</b> (sem coluna de ar escura), compressão das bases pulmonares (falsa congestão) e alargamento cardíaco.',
-            logMsg: 'ERRO 1 (Sem 2ª Inspiração): cúpulas diafragmáticas elevadas (7–8 costelas), perda da radiotransparência traqueobrônquica e bases hipoventiladas.',
+            html: '<b>Erro 1 — Sem 2ª Inspiração (Expiração):</b> O diafragma sobe (apenas 7–8 costelas posteriores visíveis), gerando <b>bases pulmonares hipoventiladas (falsa congestão)</b>, redução dos espaços retroesternal/retrocardíaco e alargamento aparente do coração.',
+            logMsg: 'ERRO 1 (Sem 2ª Inspiração): cúpulas diafragmáticas elevadas (7–8 costelas), bases hipoventiladas (falsa congestão) e alargamento cardíaco.',
             logType: 'warn'
           };
         } else if (scen === 'err_supine') {
@@ -3948,7 +3994,7 @@
         // Acompanha dinamicamente o Tórax em T7 no paciente de 1,72 m (Bucky Mural ou Mesa)
         const def = REGION_DEFS[state.region] || REGION_DEFS.thorax_pa;
         if (state.receptor === 'wall') {
-          const regWorldX = WALL_DET_X - PATIENT.hy - 0.04;
+          const regWorldX = (state.region === 'thorax_lat') ? (WALL_GRID_X - 1.08) : (WALL_DET_X - PATIENT.hy - 0.04);
           const regWorldY = clamp(PAT_STAND_CY + def.localX, FLOOR_Y + 1.0, 4.9);
           camAnim = {
             pos: new THREE.Vector3(regWorldX - 2.35, regWorldY + 0.25, 2.85),
@@ -4052,8 +4098,10 @@
       const isLatRot3D = (isWall && isLat && (scen === 'err_supine' || scen === 'err_lat_rot'));
       const isPoorInsp3D = (isExpErr3D || !isWall || (!isLat && scen === 'err_supine'));
 
-      // Compensa levemente a posição horizontal no Bucky Mural durante a rotação PA (~14°) para evitar clipping do ombro/tórax na grade
-      const patTargetX = isWall ? (isLat ? WALL_DET_X - 0.64 : WALL_DET_X - PATIENT.hy - 0.04 - (isPaRot3D ? 0.18 : 0)) : 0;
+      // Compensa a largura lateral no Perfil (encostando rente à face frontal da grade sem clipping) e a rotação PA (~14°)
+      const patTargetX = isWall
+        ? (isLat ? (WALL_GRID_X - 1.08 - (isLatRot3D ? 0.06 : 0)) : (WALL_DET_X - PATIENT.hy - 0.04 - (isPaRot3D ? 0.18 : 0)))
+        : 0;
       const patTargetY = isWall ? PAT_STAND_CY : PATIENT.cy;
       const patTargetRotZ = isWall ? (Math.PI / 2) : 0;
       patient.position.x += (patTargetX - patient.position.x) * mechLerp;
@@ -4109,11 +4157,11 @@
         let tgtShX = 2.64, tgtShY = -0.02;
         let tgtHandRotX = 0, tgtHandRotY = 0;
         if (isWall && isLat && !isScapErr) {
-          // Perfil Esquerdo Padrão: braços elevados acima da cabeça
+          // Perfil Esquerdo Padrão: braços elevados acima da cabeça, mais alinhados ao crânio para não invadir a coluna do Bucky Mural
           tgtArmZ = -2.65;
-          tgtArmY = -0.14;
-          tgtElbZ = -0.55;
-          tgtElbY = -0.35;
+          tgtArmY = -0.06;
+          tgtElbZ = -0.52;
+          tgtElbY = -0.22;
         } else if (isPAStd) {
           // Tórax PA Padrão (Bontrager): ombros abaixados e rodados à frente, cotovelos parcialmente fletidos e projetados adiante,
           // dorso das mãos apoiado na região inferior dos quadris com palmas voltadas para fora
@@ -4240,10 +4288,13 @@
       rcLaserLine.computeLineDistances();
       rcSpotGroup.position.set(0, -rcDist + 0.012, 0);
 
-      // Atualiza a pirâmide translúcida do Campo de Colimação, o cone de exposição (beamCone) e os retângulos iluminados em X (colX/43) e Z (colZ/43)
+      // Atualiza a pirâmide translúcida do Campo de Colimação, o cone de exposição (beamCone) e os retângulos iluminados em X e Z
+      // No Bucky Mural (180 cm): calibrado estritamente à caixa torácica (C7–T1 até T12–L1, centralizado em T7; PA = 35×43 cm, Perfil = 28×43 cm)
       const coneStart = 0.56;
       const coneH = Math.max(0.5, rcDist - coneStart);
-      const coneSpread = clamp(rcDist / SID_TABLE_UNITS, 0.55, 1.55);
+      const coneSpread = isWallCol
+        ? clamp((rcDist / SID_WALL_UNITS) * 0.74, 0.48, 0.88)
+        : clamp(rcDist / SID_TABLE_UNITS, 0.55, 1.15);
       const spreadX = coneSpread * colScaleX;
       const spreadZ = coneSpread * colScaleZ;
       colFieldGroup.position.set(0, -coneStart - coneH / 2, 0);
@@ -4251,11 +4302,11 @@
       beamCone.position.copy(colFieldGroup.position);
       beamCone.scale.copy(colFieldGroup.scale);
 
-      // Retângulo luminoso projetado sobre o receptor ativo e sobre a superfície da pele do paciente
+      // Retângulo luminoso projetado sobre o receptor ativo e sobre a superfície da pele do paciente (divergência geométrica fiel ao cone)
       colProjGroup.position.set(0, -rcDist + 0.015, 0);
       colProjGroup.scale.set(spreadX, 1, spreadZ);
       const skinDist = clamp(rcDist - 0.85, 1.1, rcDist - 0.15);
-      const skinSpread = clamp(skinDist / SID_TABLE_UNITS, 0.35, 1.45);
+      const skinSpread = coneSpread * (skinDist / Math.max(0.5, rcDist));
       colSkinProjGroup.position.set(0, -skinDist, 0);
       colSkinProjGroup.scale.set(skinSpread * colScaleX, 1, skinSpread * colScaleZ);
 

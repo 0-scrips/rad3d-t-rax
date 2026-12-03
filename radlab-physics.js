@@ -38,8 +38,8 @@
 
   // Definições anatômicas e Presets Clínicos Reais exclusivos das Incidências de Rotina do Tórax (Bontrager Cap. 2)
   const REGION_DEFS = {
-    thorax_pa:  { short: 'Tórax PA',     name: 'Tórax PA (Posteroanterior)',  label: 'Tórax PA (Rotina — RC em T7)',     localX: 2.15, cm: 43, receptor: 'wall', tubeAngle: 90, sid: 180, defaultSid: 180, kvp: 115, ma: 400, mas:  4, focus: 'coarse', colX: 35, colZ: 43, zFocus: 0.0 },
-    thorax_lat: { short: 'Tórax Perfil', name: 'Tórax Perfil (Lateral Esq.)', label: 'Tórax Perfil Esquerdo (RC em T7)', localX: 2.15, cm: 43, receptor: 'wall', tubeAngle: 90, sid: 180, defaultSid: 180, kvp: 125, ma: 400, mas: 8, focus: 'coarse', colX: 28, colZ: 43, zFocus: 0.0 },
+    thorax_pa:  { short: 'Tórax PA',     name: 'Tórax PA (Posteroanterior)',  label: 'Tórax PA (Rotina — RC em T7)',     localX: 2.15, cm: 43, receptor: 'wall', tubeAngle: 90, sid: 180, defaultSid: 180, kvp: 115, ma: 300, mas:  4, focus: 'coarse', colX: 35, colZ: 43, zFocus: 0.0 },
+    thorax_lat: { short: 'Tórax Perfil', name: 'Tórax Perfil (Lateral Esq.)', label: 'Tórax Perfil Esquerdo (RC em T7)', localX: 2.15, cm: 43, receptor: 'wall', tubeAngle: 90, sid: 180, defaultSid: 180, kvp: 125, ma: 300, mas:  8, focus: 'coarse', colX: 28, colZ: 43, zFocus: 0.0 },
   };
   const FILTER_LOCAL_DIST = 0.25;           // distância do Ponto Focal até o Filtro de Alumínio rente ao cabeçote compacto
   const EI_TARGET = 400;
@@ -61,7 +61,7 @@
       body: `
         <p>Ocorre no <b>cátodo</b> da ampola quando o botão de <b>1º Estágio (Prep)</b> aplica uma corrente elétrica (3 a 5 A) através do filamento espiralado de <b>tungstênio (W)</b>.</p>
         <p>O aquecimento intenso (acima de <b>2.200 °C</b>) fornece energia térmica suficiente para que os elétrons livres vençam a barreira de potencial da superfície metálica, formando uma nuvem eletrônica ao redor do filamento chamada <b>carga espacial</b>, contida e direcionada pela <b>capa focalizadora de níquel</b> (carregada negativamente).</p>
-        <div class="formula">J = A · T² · e^(−W / k·T) &nbsp;—&nbsp; Lei de Richardson-Dushman</div>
+        <div class="formula">Resumo prático: Filamento aquecido no Prep = nuvem de elétrons pronta no cátodo para o disparo.</div>
         <div class="clinical"><b>Na prática (mAs):</b> Quanto maior a corrente de filamento e o tempo (<b>mAs</b>), maior a quantidade de elétrons na nuvem de carga espacial e, consequentemente, maior a quantidade de fótons de raios X emitidos.</div>
       `
     },
@@ -70,7 +70,7 @@
       body: `
         <p>É a principal forma de produção de raios X na ampola (~80% a 100% do feixe útil). Quando os elétrons acelerados pela alta tensão (<b>kVp</b>) passam próximos ao núcleo pesado de <b>tungstênio (Z = 74)</b> no ânodo, o forte campo elétrico positivo desacelera e desvia bruscamente o elétron.</p>
         <p>A energia cinética perdida pelo elétron nessa frenagem é convertida diretamente em um <b>fóton de raio X</b>. Como o elétron pode perder qualquer fração de sua energia, o espectro Bremsstrahlung é <b>contínuo</b>, indo de zero até a energia máxima definida pelo <b>kVp</b>.</p>
-        <div class="formula">E_máx (keV) = kVp aplicado &nbsp;|&nbsp; Eficiência ∝ Z · kVp</div>
+        <div class="formula">Resumo prático: Quanto maior o kVp, mais rápidos os elétrons e maior o poder de penetração dos raios X.</div>
         <div class="clinical"><b>Balanço energético:</b> Cerca de <b>99%</b> da energia cinética dos elétrons vira <b>calor</b> por colisões coulombianas menores no ânodo, e apenas <b>~1%</b> vira radiação de freamento.</div>
       `
     },
@@ -79,7 +79,7 @@
       body: `
         <p>Ocorre quando um elétron rápido do feixe incidente possui energia cinética superior à energia de ligação da <b>camada K</b> do átomo de tungstênio (<b>69,5 keV</b>) e arranca esse elétron interno por colisão.</p>
         <p>O átomo fica ionizado e instável; imediatamente, um elétron de uma camada mais externa (L ou M) salta para preencher a vacância na camada K, emitindo a diferença exata de energia na forma de um fóton de raio X com energia discreta (picos agudos no espectro).</p>
-        <div class="formula">Tungstênio (Z = 74): Kα ≈ 59 keV &nbsp;·&nbsp; Kβ ≈ 67 keV (somente se kVp &gt; 69,5)</div>
+        <div class="formula">Resumo prático: Acima de 69,5 kVp (como no tórax em 115–125 kVp), o tungstênio soma energia extra ao feixe.</div>
         <div class="clinical"><b>Nos exames de tórax (115–125 kVp):</b> Como a tensão aplicada supera com folga os <b>69,5 keV</b> da camada K do tungstênio, a radiação característica <b>Kα (~59 keV)</b> e <b>Kβ (~67 keV)</b> soma-se ao feixe útil, elevando sua energia média efetiva e otimizando a penetração torácica.</div>
       `
     },
@@ -88,7 +88,7 @@
       body: `
         <p>Como a pista focal do ânodo possui uma inclinação (bisel de ~12° a 17°), os fótons de raios X gerados em profundidade no tungstênio e emitidos em direção ao <b>lado do ânodo</b> precisam atravessar uma espessura maior do próprio material do alvo do que os fótons emitidos em direção ao <b>lado do cátodo</b>.</p>
         <p>Essa autoabsorção no calcanhar ("heel") do ânodo faz com que a intensidade do feixe de raios X seja <b>maior do lado do cátodo</b> e até 20–25% <b>menor do lado do ânodo</b>.</p>
-        <div class="formula">Intensidade (lado Cátodo) &gt; Intensidade (lado Ânodo)</div>
+        <div class="formula">Resumo prático: O feixe sai mais forte do lado do cátodo — posicione ali a região mais espessa do paciente.</div>
         <div class="clinical"><b>Posicionamento clínico:</b> Posiciona-se a parte mais espessa e densa da anatomia do paciente sob o <b>lado do cátodo</b> para obter densidade uniforme na radiografia.</div>
       `
     },
@@ -96,18 +96,128 @@
       title: 'Efeito Fotoelétrico (Absorção Total)',
       body: `
         <p>Representado pelos <b>fótons dourados</b> na Câmera 2. O fóton de raio X incidente transfere <b>toda a sua energia</b> a um elétron fortemente ligado de uma camada interna (K ou L) do átomo do tecido e <b>desaparece completamente</b> (absorção total), ejetando um <b>fotoelétron</b>.</p>
-        <p>Sua probabilidade depende fortemente do número atômico efetivo do tecido (<b>Z³</b>) e cai rapidamente com o aumento da energia do fóton (<b>1/E³</b>).</p>
-        <div class="formula">Probabilidade Fotoelétrica (τ) ∝ Z³ / E³</div>
+        <p>Sua probabilidade depende fortemente do <b>número atômico do tecido (como o cálcio do osso)</b> e <b>cai rapidamente quando aumentamos o kVp</b>.</p>
+        <div class="formula">Resumo prático: Acontece mais no osso (cálcio) e em kVp baixo → absorção total do fóton = área branca (contraste).</div>
         <div class="clinical"><b>Impacto na imagem e na dose:</b> Como o osso rico em <b>Cálcio (Z = 20)</b> absorve muito mais fótons que o tecido mole (Z ≈ 7,4), os fótons não chegam ao detector sob o osso, gerando a <b>sombra branca (radiopaca)</b> e o alto contraste em baixo kVp, mas aumentando a dose absorvida pelo paciente.</div>
       `
     },
     compton: {
       title: 'Efeito Compton (Espalhamento Inelástico)',
       body: `
-        <p>Representado pelos <b>fótons vermelhos</b> na Câmera 2. O fóton de raio X colide com um <b>elétron periférico</b> (fracamente ligado), cede apenas parte de sua energia ejetando o <b>elétron Compton</b> (verde) e continua sua trajetória desviado em um ângulo θ como <b>radiação espalhada</b>.</p>
+        <p>Representado pelos <b>fótons vermelhos</b> na Câmera 2. O fóton de raio X colide com um <b>elétron periférico</b> (fracamente ligado), cede apenas parte de sua energia ejetando o <b>elétron Compton</b> (verde) e continua sua trajetória desviado <b>em outra direção</b> como <b>radiação espalhada</b>.</p>
         <p>Independe praticamente do número atômico (Z), dependendo apenas da densidade eletrônica dos tecidos, e passa a dominar sobre o efeito fotoelétrico quando aumentamos o <b>kVp</b>.</p>
-        <div class="formula">E' = E / [ 1 + (E / 511 keV) · (1 − cos θ) ]</div>
+        <div class="formula">Resumo prático: Aumenta em kVp alto → fóton muda de direção e gera névoa cinza (Fog) que piora o contraste.</div>
         <div class="clinical"><b>Por que usar a Grade Antidifusora?</b> Os fótons vermelhos espalhados atingem o detector em direções oblíquas aleatórias, criando uma <b>névoa cinza (fog)</b> que destrói o contraste. A <b>Grade Antidifusora</b> bloqueia esses fótons inclinados antes que toquem o detector.</div>
+      `
+    },
+    cathode: {
+      title: 'Cátodo (−) · 3 Condutores & Capa Focalizadora',
+      body: `
+        <p>É o <b>polo negativo</b> da ampola de raios X, responsável por gerar e focalizar o feixe de elétrons. Em ampolas de foco duplo, o conjunto catódico recebe <b>3 condutores elétricos</b>: 1 condutor comum compartilhado + 1 condutor exclusivo para o <b>filamento fino</b> + 1 condutor exclusivo para o <b>filamento grosso</b>.</p>
+        <p>Os filamentos ficam alojados na <b>capa focalizadora</b> (geralmente de <b>níquel ou molibdênio</b>), mantida em potencial negativo para repelir eletrostaticamente os elétrons da nuvem de carga espacial, confinando-os em um feixe estreito e direcionado exatamente para a pista focal do ânodo.</p>
+        <div class="formula">Resumo prático: 3 fios no cátodo = 1 comum + 1 do foco fino (0,6 mm) + 1 do foco grosso (1,2 mm).</div>
+        <div class="clinical"><b>Na prática (Bushong):</b> Sem o confinamento eletrostático da capa focalizadora, os elétrons se dispersariam por repulsão mútua, aumentando o ponto focal efetivo e degradando a nitidez geométrica (penumbra).</div>
+      `
+    },
+    filament: {
+      title: 'Filamento de Tungstênio (Fino 0,6 mm / Grosso 1,2 mm)',
+      body: `
+        <p>Pequenas espirais de <b>tungstênio (W, Z = 74)</b> — escolhido pelo altíssimo ponto de fusão (<b>~3.410 °C</b>) e baixa taxa de evaporação — que aquecem durante o <b>1º Estágio (Prep)</b> liberando elétrons por emissão termiônica.</p>
+        <p><b>Foco Fino (0,6 mm · ≤ 200 mA):</b> produz menor penumbra geométrica e máxima resolução espacial, indicado para extremidades e ossos finos. <b>Foco Grosso (1,2 mm · 300–600 mA):</b> suporta altas correntes de tubo sem fundir o alvo, permitindo tempos curtíssimos em milissegundos.</p>
+        <div class="formula">Resumo prático: Foco grosso (300 mA) permite disparos ultrarrápidos (13 ms no PA · 27 ms no Perfil), congelando o coração.</div>
+        <div class="clinical"><b>Rotina de Tórax (Bontrager Cap. 2):</b> Utiliza-se <b>Foco Grosso (1,2 mm · 300 mA)</b> para atingir <b>13 ms no PA</b> e <b>27 ms no Perfil</b>, congelando o movimento involuntário do coração e vasos hilares.</div>
+      `
+    },
+    vacuum_glass: {
+      title: 'Ampola de Vidro Borossilicato (Alto Vácuo)',
+      body: `
+        <p>Envelope hermético de <b>vidro borossilicato (Pyrex)</b> resistente a choques térmicos, mantido <b>em alto vácuo</b> ao redor do cátodo e do ânodo giratório.</p>
+        <p>O vácuo exerce duas funções críticas: impede que os elétrons acelerados colidam com moléculas de ar no trajeto (o que reduziria sua energia cinética e causaria ionização indesejada antes do ânodo) e evita a <b>oxidação/queima imediata</b> do filamento de tungstênio incandescente.</p>
+        <div class="formula">Resumo prático: Sem ar dentro da ampola, os elétrons chegam inteiros ao ânodo e o filamento não queima.</div>
+        <div class="clinical"><b>Vida útil e segurança (Bushong):</b> Com o uso prolongado, a vaporização de tungstênio deposita uma fina película metálica no vidro que pode favorecer arcos elétricos; a entrada de ar (ampola "gaseada") inutiliza imediatamente o tubo.</div>
+      `
+    },
+    anode: {
+      title: 'Ânodo Giratório (+) & Pista Focal de Tungstênio',
+      body: `
+        <p>É o <b>polo positivo</b> da ampola, composto por um disco metálico que gira a <b>~3.400 rpm</b> (ou até 10.000 rpm em alta rotação) com uma <b>pista focal chanfrada</b> de liga de tungstênio-rênio, onde os elétrons vindos do cátodo freiam bruscamente.</p>
+        <p>Apenas <b>~1%</b> da energia cinética dos elétrons converte-se em <b>fótons de raios X (radiação ionizante)</b>, enquanto <b>~99%</b> dissipa-se como <b>calor (não ionizante)</b>. A rotação contínua distribui essa carga térmica por toda a circunferência da pista, impedindo a fusão localizada do tungstênio.</p>
+        <div class="formula">Resumo prático: Na colisão com o ânodo, ~99% vira calor e ~1% vira raios X — girar evita derreter o disco.</div>
+        <div class="clinical"><b>Por que aguardar o Prep?</b> O 1º Estágio acelera o ânodo até a rotação nominal antes do disparo; disparar com o disco parado derreteria a pista focal em frações de segundo.</div>
+      `
+    },
+    rotor_stator: {
+      title: 'Rotor de Cobre (Cu) & Estator (Motor de Indução)',
+      body: `
+        <p>Para girar o disco anódico a milhares de RPM dentro do alto vácuo sem perfurar o vidro, a ampola utiliza um <b>motor de indução eletromagnética</b>.</p>
+        <p>O <b>estator</b> (conjunto de bobinas eletromagnéticas posicionadas <b>fora do vidro</b>) gera um campo magnético giratório que induz corrente e torque no <b>rotor cilíndrico de cobre (Cu)</b> selado dentro do pescoço da ampola. Além de girar o eixo, o cobre de alta condutividade térmica ajuda a drenar calor da haste do ânodo.</p>
+        <div class="formula">Resumo prático: O estator (fora do vidro) gira o rotor de cobre (dentro do vácuo) por campo magnético.</div>
+        <div class="clinical"><b>Na prática:</b> Os rolamentos do rotor operam no vácuo lubrificados a seco (prata/bissulfeto de molibdênio), e o ruído característico ouvido ao pressionar o 1º Estágio (Prep) vem justamente dessa aceleração.</div>
+      `
+    },
+    oil: {
+      title: 'Óleo Mineral Isolante (Banho Dielétrico)',
+      body: `
+        <p>Todo o espaço entre a ampola de vidro e a parede interna blindada do cabeçote é preenchido com <b>óleo mineral dielétrico</b> de alta pureza.</p>
+        <p>Ele desempenha dupla função essencial: <b>isolamento elétrico</b> de alta tensão (impedindo arcos elétricos entre os terminais de até <b>125.000 V</b> e a carcaça metálica aterrada) e <b>resfriamento por convecção</b>, absorvendo o calor irradiado pelo ânodo e transferindo-o para a carcaça externa do cabeçote.</p>
+        <div class="formula">Resumo prático: Óleo mineral = protege contra choque de alta tensão (até 125 kVp) e resfria a ampola.</div>
+        <div class="clinical"><b>Proteção radiológica (RDC 611/2022):</b> A carcaça blindada de chumbo do cabeçote também retém a radiação de fuga (leakage), garantindo que o feixe útil saia apenas pela janela de berílio/colimador.</div>
+      `
+    },
+    bellows: {
+      title: 'Fole de Expansão do Óleo (Segurança Térmica)',
+      body: `
+        <p>Sanfona metálica flexível instalada na extremidade do cabeçote hermético. Como o óleo mineral dilata volumetricamente ao absorver o calor acumulado das exposições, o <b>fole comprime-se</b> para acomodar essa expansão sem gerar sobrepressão ou vazamento nas vedações.</p>
+        <p>Em equipamentos radiológicos reais, ao atingir o limite máximo de expansão térmica, o fole aciona um <b>microinterruptor de segurança</b> que bloqueia novos disparos até o resfriamento seguro do cabeçote.</p>
+        <div class="formula">Resumo prático: O óleo esquenta e dilata → o fole comprime para absorver a pressão e evitar vazamentos.</div>
+        <div class="clinical"><b>Acompanhe no simulador:</b> Observe na Câmera 1 o fole comprimindo-se e a leitura de <b>Temp. do Óleo / Fole</b> no painel esquerdo durante sequências repetidas de disparo.</div>
+      `
+    },
+    collimator: {
+      title: 'Filtro de Alumínio · Espelho 45° · Colimador',
+      body: `
+        <p>Conjunto acoplado à janela de saída do cabeçote que molda e qualifica o feixe útil antes que ele atinja o paciente:</p>
+        <p>• <b>Filtro de Alumínio (≥ 2,5 mm Al eq. — IN 90/2021):</b> endurece o feixe retendo fótons de baixíssima energia que nunca chegariam ao detector e só aumentariam a dose na pele.<br>
+        • <b>Lâmpada + Espelho a 45°:</b> projeta um campo de <b>luz visível (não ionizante)</b> coincidente com o feixe invisível de raios X, permitindo centralizar o <b>Raio Central (RC) em T7</b>.<br>
+        • <b>Lâminas de chumbo móveis:</b> restringem o campo à anatomia de interesse (<b>35×43 cm no PA</b> e <b>28×43 cm no Perfil</b>).</p>
+        <div class="formula">Resumo prático: Colimação ajustada ao tórax = menos dose no paciente (ALARA) e menos Fog na radiografia.</div>
+        <div class="clinical"><b>Qualidade e Proteção (RDC 611/2022 · IN 90/2021):</b> Colimar estritamente à caixa torácica (C7–T1 até T12–L1) reduz a dose no paciente e melhora drasticamente o contraste ao cortar o espalhamento Compton.</div>
+      `
+    },
+    transmission: {
+      title: 'Transmissão Direta (Fótons Azuis)',
+      body: `
+        <p>Representada pelos <b>fótons azuis</b> na Câmera 2. São fótons de raios X do feixe primário que atravessam o corpo do paciente <b>sem sofrer absorção fotoelétrica nem espalhamento Compton</b>, atingindo diretamente o receptor de imagem.</p>
+        <p>Ocorre com altíssima frequência em estruturas preenchidas por ar, como os <b>campos pulmonares bem aerados</b> na 2ª inspiração profunda e a traqueia, gerando as regiões <b>escuras (radiolucentes)</b> da radiografia.</p>
+        <div class="formula">Resumo prático: Passam muitos raios X pelo ar (pulmão escuro) e poucos pelo osso (branco) — é isso que forma a imagem.</div>
+        <div class="clinical"><b>Diferença diagnóstica:</b> O contraste radiográfico do tórax nasce justamente do equilíbrio entre a <b>transmissão direta</b> (ar pulmonar escuro) e a <b>atenuação fotoelétrica</b> (ossos e mediastino mais claros).</div>
+      `
+    },
+    grid: {
+      title: 'Grade Antidifusora Focalizada (10:1)',
+      body: `
+        <p>Dispositivo posicionado entre o paciente e o receptor digital, formado por finíssimas <b>lamelas de chumbo</b> paralelas/focalizadas intercaladas por espaçadores radiotransparentes (alumínio ou fibra de carbono), com razão de grade <b>10:1</b> (altura da lamela = 10× a largura do espaço).</p>
+        <p>Os fótons primários alinhados ao feixe (azuis) passam livremente pelos canais até o detector, enquanto os <b>fótons vermelhos inclinados do Efeito Compton</b> chocam-se contra as lamelas de chumbo e são absorvidos.</p>
+        <div class="formula">Resumo prático: Deixa passar o raio útil reto e barra o raio torto (Compton) — obrigatória no tórax em alto kVp.</div>
+        <div class="clinical"><b>Teste no simulador:</b> Desligue a Grade na aba <b>Posic.</b> e observe imediatamente o surgimento da <b>névoa cinza (fog)</b> no Preview 2D e a queda acentuada da Qualidade Diagnóstica.</div>
+      `
+    },
+    detector_dr: {
+      title: 'Receptor Digital (DR · Painel Plano 43×43 cm)',
+      body: `
+        <p>Detector de <b>Radiografia Digital Direta (DR)</b> de painel plano (<b>43×43 cm</b> no simulador) que captura os fótons transmitidos através do paciente e da grade, convertendo-os em sinal elétrico proporcional para reconstrução imediata da imagem.</p>
+        <p>Apesar da ampla faixa dinâmica digital, o controle rigoroso da carga (<b>mAs</b>) e o <b>controle do índice de exposição do detector (DI)</b> permanecem indispensáveis: <b>mAs baixo demais</b> gera <b>ruído quântico (moteado)</b> por falta de fótons, enquanto <b>mAs alto demais</b> causa saturação radiolúcida e <b>dose desnecessária (violação ALARA)</b>.</p>
+        <div class="formula">Resumo prático: Acertar o mAs evita imagem granulada (mAs baixo) e dose desnecessária fora do ALARA (mAs alto).</div>
+        <div class="clinical"><b>Padrão ANVISA (IN 90/2021):</b> O uso do DI/EI impede o fenômeno de <i>dose creep</i> (aumento silencioso da dose em sistemas digitais), mantendo a exposição dentro da faixa diagnóstica ótima.</div>
+      `
+    },
+    bucky_sid: {
+      title: 'Bucky Mural (180 cm) vs. Mesa Bucky (100 cm)',
+      body: `
+        <p><b>Bucky Mural (Estativa Vertical · 90° · DFoFi 180 cm):</b> Obrigatório na rotina de <b>Tórax PA e Perfil Esquerdo</b> em ortostase. A grande distância foco-filme (180 cm) reduz a divergência do feixe e, somada à proximidade do coração ao receptor (PA ou Perfil Esquerdo), minimiza a <b>magnificação cardíaca</b> e permite plena descida do diafragma.</p>
+        <p><b>Mesa Bucky (Horizontal · 0° · DFoFi 100 cm):</b> Utilizada em exames em decúbito dorsal (AP). No tórax, o decúbito AP afasta o coração anterior do detector (<b>DOFi ~14 cm</b>), encurta a DFoFi e eleva as vísceras abdominais contra o diafragma.</p>
+        <div class="formula">Resumo prático: Maior distância do tubo (180 cm) + coração próximo ao mural = tamanho cardíaco real, sem ampliação falsa.</div>
+        <div class="clinical"><b>Comparação clínica (Bontrager Cap. 2):</b> Compare no simulador o <b>Exame Padrão (Mural 180 cm)</b> com o <b>Erro 2 (Mesa AP 100 cm)</b> para visualizar a <b>cardiomegalia falsa</b>, a elevação diafragmática e a cefalização vascular.</div>
       `
     }
   };
@@ -123,8 +233,8 @@
     err_exp: {
       badge: 'Erro 1 · Expiração + Rotação',
       isErr: true,
-      html: '<b>Erro 1 — Sem 2ª Inspiração + Rotação PA (Bontrager):</b> Na expiração, o diafragma sobe (apenas 7–8 costelas posteriores visíveis), há perda da radiotransparência traqueobrônquica e adensamento basilar; somada à <b>rotação do tronco</b>, causa <b>desalinhamento e assimetria das extremidades mediais das clavículas (articulações esternoclaviculares)</b> em relação aos processos espinhosos, distorcendo o mediastino e a simetria dos campos pulmonares.',
-      logMsg: 'ERRO 1 no PA (Sem 2ª Inspiração + Rotação ~14°): 7–8 costelas, base opaca e clavículas assimétricas/desalinhadas em relação aos processos espinhosos.',
+      html: '<b>Erro 1 — Sem 2ª Inspiração + Rotação PA (Bontrager):</b> Na expiração, o diafragma sobe (apenas 7–8 costelas posteriores visíveis), causando <b>bases pulmonares hipoventiladas (falsa congestão)</b> e alargamento cardíaco; somada à <b>rotação do tronco</b>, provoca <b>desalinhamento e assimetria das extremidades mediais das clavículas (articulações esternoclaviculares)</b> em relação aos processos espinhosos, distorcendo o mediastino e a simetria dos campos pulmonares.',
+      logMsg: 'ERRO 1 no PA (Sem 2ª Inspiração + Rotação ~14°): 7–8 costelas, bases hipoventiladas e clavículas assimétricas/desalinhadas em relação aos processos espinhosos.',
       logType: 'warn'
     },
     err_supine: {
@@ -196,7 +306,7 @@
 
   function createInitialState() {
     const st = {
-      kvp: 115, ma: 400, mas: 4, focus: 'coarse', grid: true, labels: true, timeScale: 1,
+      kvp: 115, ma: 300, mas: 4, focus: 'coarse', grid: true, labels: true, timeScale: 1,
       receptor: 'wall',            // 'table' = Mesa Bucky (Vertical 0°) | 'wall' = Bucky Mural (Horizontal 90°)
       region: 'thorax_pa',         // 'thorax_pa' | 'thorax_lat' (Bontrager Cap. 2)
       clinicalScenario: 'standard', // 'standard' | 'err_exp' | 'err_supine' | 'err_scap'
@@ -516,35 +626,31 @@
     }
 
     // Traqueia oblíqua radiolucente descendo até o hilo (nx +0.06 no topo até -0.02 no hilo)
-    // No Erro 1 (Sem 2ª Inspiração) perde ~80% da radiotransparência, estreita e encurta com opacidade mediastinal
+    // Em expiração (isExpErr), permanece radiolucente (escura), apenas ligeiramente mais estreita e com contraste aéreo suave
     const xTrach = 0.06 - 0.08 * clamp((nyBone + 0.80) / 0.68, 0, 1);
-    const trachBotY = isExpErr ? -0.26 : -0.12;
-    const trachMaxD = isExpErr ? 0.024 : 0.036;
-    const trachLumW = isExpErr ? 0.011 : 0.021;
+    const trachBotY = isExpErr ? -0.14 : -0.12;
+    const trachMaxD = isExpErr ? 0.032 : 0.036;
+    const trachLumW = isExpErr ? 0.017 : 0.021;
     if (nyBone > -0.82 && nyBone < trachBotY) {
       const dTr = Math.abs(nxBone - xTrach);
       if (dTr < trachMaxD) {
-        const tWall = Math.exp(-Math.pow((dTr - (isExpErr ? 0.015 : 0.027)) / 0.008, 2));
+        const tWall = Math.exp(-Math.pow((dTr - (isExpErr ? 0.022 : 0.027)) / 0.008, 2));
         const tLumen = Math.exp(-Math.pow(dTr / trachLumW, 2));
-        const airwayLucency = tLumen * (isExpErr ? 0.12 : 0.62);
+        const airwayLucency = tLumen * (isExpErr ? 0.44 : 0.62);
         lungAirFrac = Math.max(lungAirFrac, airwayLucency);
-        mediastinumDensity = Math.max(mediastinumDensity, isExpErr ? (0.54 * Math.exp(-Math.pow(dTr / 0.024, 2))) : (0.20 * tWall));
-        if (isExpErr) lungAirFrac *= 0.25;
+        mediastinumDensity = Math.max(mediastinumDensity, (isExpErr ? 0.18 : 0.20) * tWall);
       }
     }
     // Pequeno anel bronquial escuro (brônquio principal en face) na extremidade inferior da traqueia (nx ~ -0.02, ny ~ -0.12)
     const bronchusHole = Math.hypot(nxBone + 0.02, nyBone + 0.12);
-    const bronchRad = isExpErr ? 0.014 : 0.024;
+    const bronchRad = isExpErr ? 0.019 : 0.024;
     if (bronchusHole < bronchRad) {
-      const brLuc = (isExpErr ? 0.14 : 0.74) * (1 - bronchusHole / bronchRad);
+      const brLuc = (isExpErr ? 0.48 : 0.74) * (1 - bronchusHole / bronchRad);
       lungAirFrac = Math.max(lungAirFrac, brLuc);
-      if (isExpErr) {
-        mediastinumDensity = Math.max(mediastinumDensity, 0.48);
-        lungAirFrac *= 0.28;
-      }
-    } else if (!isExpErr && bronchusHole < 0.034) {
-      const wallEnv = 1 - Math.abs(bronchusHole - 0.027) / 0.007;
-      mediastinumDensity = Math.max(mediastinumDensity, 0.24 * Math.max(0, wallEnv));
+    } else if (bronchusHole < (isExpErr ? 0.029 : 0.034)) {
+      const wallCenter = isExpErr ? 0.022 : 0.027;
+      const wallEnv = 1 - Math.abs(bronchusHole - wallCenter) / 0.007;
+      mediastinumDensity = Math.max(mediastinumDensity, (isExpErr ? 0.18 : 0.24) * Math.max(0, wallEnv));
     }
 
     // 3. Silhueta Cardíaca em Gota com bordas suaves (apoiada no terço anterior do diafragma; ampliada em 1,34× no Erro 2 com DOFi 14 cm)
@@ -862,8 +968,9 @@
       ? 44 * Math.pow(1 / Math.max(0.55, effMas), 0.62)
       : 7.5 / Math.sqrt(effMas / 10);
 
-    // Em Tórax, tempo longo (> 25 ms) adiciona borramento cinético cardíaco/vascular e DFoFi curta (< 180 cm) amplia o coração
-    const thoraxMotionBlurPx = clamp((expTimeMs - 25) / 55, 0, 2.6);
+    // Em Tórax, tempo longo (> 25 ms no PA ou > 30 ms no Perfil) adiciona borramento cinético cardíaco/vascular e DFoFi curta (< 180 cm) amplia o coração
+    const motionBlurThreshMs = activeProjRegion === 'thorax_lat' ? 30 : 25;
+    const thoraxMotionBlurPx = clamp((expTimeMs - motionBlurThreshMs) / 55, 0, 2.6);
     const totalBlurSigmaPx = blurSigmaPx + thoraxMotionBlurPx * 0.65;
 
     // Passo 1: Calcula a projeção radiográfica real conforme a região anatômica atingida pelo feixe
@@ -1082,12 +1189,11 @@
           }
 
           // 6. Traqueia Radiolucente, Carina (nyBone ~ -0.12) e Brônquios Principais Direito e Esquerdo
-          //    No Erro 1 (Sem 2ª Inspiração / Expiração), perde ~80% de airwayLucency, estreita o calibre,
-          //    encurta a extensão vertical e sofre sobreposição opaca do mediastino superior.
+          //    Em expiração (isExpErr), permanece radiolucente, apenas um pouco mais estreita e com contraste aéreo suavemente reduzido
           let airwayLucency = 0;
-          const trBotY = isExpErr ? -0.24 : -0.12;
-          const brBotY = isExpErr ? -0.14 : 0.03;
-          const trHalfW = isExpErr ? 0.014 : 0.024;
+          const trBotY = isExpErr ? -0.14 : -0.12;
+          const brBotY = isExpErr ? 0.00 : 0.03;
+          const trHalfW = isExpErr ? 0.019 : 0.024;
           if (nyBone >= -0.82 && nyBone <= trBotY) {
             const trCenterX = nyBone > -0.28 ? -0.010 * ((nyBone + 0.28) / 0.16) : -0.004;
             const dTr = Math.abs(nxBone - trCenterX);
@@ -1102,23 +1208,17 @@
             const lBronchX = -0.006 + 0.165 * Math.pow(bProg, 0.82);
             const dRB = Math.abs(nxBone - rBronchX);
             const dLB = Math.abs(nxBone - lBronchX);
-            const bHalfW = (isExpErr ? 0.010 : 0.018) * (1 - 0.25 * bProg);
+            const bHalfW = (isExpErr ? 0.014 : 0.018) * (1 - 0.25 * bProg);
             if (dRB < bHalfW) airwayLucency = Math.max(airwayLucency, Math.sqrt(1 - Math.pow(dRB / bHalfW, 2)) * 0.85);
             if (dLB < bHalfW) airwayLucency = Math.max(airwayLucency, Math.sqrt(1 - Math.pow(dLB / bHalfW, 2)) * 0.85);
           }
           if (isExpErr) {
-            airwayLucency *= 0.18;
-            // Aumenta opacidade mediastinal superior sobreposta à coluna traqueal na expiração/apneia
-            if (nyBone >= -0.78 && nyBone <= 0.02 && ax < 0.105) {
-              const expMedOverlay = 0.78 * clamp((0.105 - ax) / 0.055, 0, 1);
-              mediastinumDensity = Math.max(mediastinumDensity, expMedOverlay);
-              lungAirFrac *= (1 - 0.75 * clamp((0.06 - ax) / 0.06, 0, 1));
-            }
+            airwayLucency *= 0.65;
           }
           if (airwayLucency > 0) {
-            mediastinumDensity *= (1 - (isExpErr ? 0.12 : 0.58) * airwayLucency);
-            lungAirFrac = Math.max(lungAirFrac, airwayLucency * (isExpErr ? 0.10 : 0.52));
-            fracRadiolucency = Math.max(fracRadiolucency, airwayLucency * (isExpErr ? 0.06 : 0.34));
+            mediastinumDensity *= (1 - (isExpErr ? 0.42 : 0.58) * airwayLucency);
+            lungAirFrac = Math.max(lungAirFrac, airwayLucency * (isExpErr ? 0.38 : 0.52));
+            fracRadiolucency = Math.max(fracRadiolucency, airwayLucency * (isExpErr ? 0.24 : 0.34));
           }
 
           // 7. Hilos Pulmonares e Trama Broncovascular Dicotômica (com congestão basal em Expiração e cefalização apical em Decúbito)
@@ -1539,7 +1639,7 @@
     const fracBarEl = $('barFracDet');
     const fracMsgEl = $('fracDiagMsg');
 
-    const maxTimeMs = isLatProj ? 35 : 25;
+    const maxTimeMs = isLatProj ? 30 : 25;
 
     if (isLatProj) {
       // ==================== AVALIAÇÃO CLÍNICA CONTEXTUAL: TÓRAX PERFIL ESQUERDO (BONTRAGER CAP. 2) ====================
@@ -1550,10 +1650,10 @@
       const fKvpLat = kvp >= 115
         ? 1.0
         : (kvp >= 90 ? 0.55 + 0.45 * ((kvp - 90) / 25) : Math.max(0.14, 0.14 + 0.41 * clamp((kvp - 50) / 40, 0, 1)));
-      // 2. Tempo de Exposição Curto (≤ 35 ms, ideal 20 ms com 400 mA e 8 mAs)
-      const fTimeLat = expTimeMs <= 35
+      // 2. Tempo de Exposição Curto (≤ 30 ms, ideal 27 ms com 300 mA e 8 mAs)
+      const fTimeLat = expTimeMs <= 30
         ? 1.0
-        : Math.max(0.18, 1.0 - clamp((expTimeMs - 35) / 140, 0, 0.82));
+        : Math.max(0.18, 1.0 - clamp((expTimeMs - 30) / 140, 0, 0.82));
       // 3. Bucky Mural a 180 cm com lado esquerdo encostado (reduz magnificação do coração e borramento dos vasos)
       const fSidLat = (sid >= 165 ? 1.0 : 0.45 + 0.55 * clamp((sid - 100) / 65, 0, 1)) * (receptor === 'wall' ? 1.0 : 0.72);
       // 4. Grade Antidifusora e colimação AP torácica lateral (ideal ~28×43 cm)
@@ -1570,7 +1670,7 @@
       } else if (isScapOver) {
         reasons.push('<b>Erro 3 no Perfil (Braços Abaixados)</b>: os úmeros e partes moles dos braços sobrepõem-se aos ápices pulmonares e ao espaço retroesternal — eleve os braços acima da cabeça!');
       } else if (isExpErr) {
-        reasons.push('<b>Erro 1 (Sem 2ª Inspiração / Expiração)</b>: cúpulas diafragmáticas elevadas (7–8 costelas), <b>perda da radiotransparência da traqueia e brônquios</b> (sem coluna de ar escura) e falsa congestão nas bases pulmonares');
+        reasons.push('<b>Erro 1 (Sem 2ª Inspiração / Expiração)</b>: cúpulas diafragmáticas elevadas (7–8 costelas), <b>bases pulmonares hipoventiladas (falsa congestão)</b> e alargamento aparente da silhueta cardíaca');
       }
 
       if (absOff > 12.5) {
@@ -1598,8 +1698,8 @@
         if (kvp < 115) {
           reasons.push(`<b>${kvp} kVp é baixo para Perfil Esquerdo</b>: a espessura látero-lateral exige <b>115–125 kVp (ideal ${targetKv} kVp)</b> para penetrar os espaços retroesternal/retrocardíaco e mostrar o <b>sinal da coluna</b>`);
         }
-        if (expTimeMs > 35) {
-          reasons.push(`<b>tempo longo (${expTimeMs.toFixed(0)} ms)</b> gera borramento cinético do coração e hilos pulmonares — use <b>400 mA e ${targetMas} mAs (20 ms)</b>`);
+        if (expTimeMs > 30) {
+          reasons.push(`<b>tempo longo (${expTimeMs.toFixed(0)} ms)</b> gera borramento cinético do coração e hilos pulmonares — use <b>300–600 mA e ${targetMas} mAs (≤ 27 ms)</b>`);
         }
         if (sid < 165) {
           reasons.push(`<b>DFoFi curta (${sid} cm) ${isSupine ? 'na Mesa' : 'no Mural'}</b> amplia a silhueta cardíaca — mantenha <b>Bucky Mural (90°) e DFoFi 180 cm</b>`);
@@ -1618,7 +1718,7 @@
       if (kvp >= 115) tags.push(`<span class="ptag ok">${kvp} kVp (Penetração Lateral)</span>`);
       else tags.push(`<span class="ptag err">${kvp} kVp Baixo (Subpenetrado)</span>`);
 
-      if (expTimeMs <= 35) tags.push(`<span class="ptag ok">Tempo ${expTimeMs.toFixed(0)} ms (Coração Nítido)</span>`);
+      if (expTimeMs <= 30) tags.push(`<span class="ptag ok">Tempo ${expTimeMs.toFixed(0)} ms (Coração Nítido)</span>`);
       else tags.push(`<span class="ptag err">Tempo ${expTimeMs.toFixed(0)} ms (Borramento Cinético)</span>`);
 
       tags.push(expTagHtml);
@@ -1654,7 +1754,7 @@
       if (isSupine) {
         reasons.push(`<b>Decúbito AP na Mesa (DOFi cardíaca ~14 cm · ${sid} cm)</b>: compressão visceral eleva o diafragma (~8 costelas), redistribui vasos para os ápices (cefalização) e gera <b>cardiomegalia falsa</b> pelo coração anterior longe do detector`);
       } else if (isExpErr) {
-        reasons.push('<b>Erro 1 (Sem 2ª Inspiração + Rotação PA)</b>: apenas 7–8 costelas posteriores visíveis, <b>perda da radiotransparência da traqueia e brônquios</b>, cúpulas diafragmáticas elevadas e bases hipoventiladas, somados à <b>rotação do tronco com assimetria das articulações esternoclaviculares (clavículas desalinhadas em relação aos processos espinhosos)</b> e distorção do mediastino');
+        reasons.push('<b>Erro 1 (Sem 2ª Inspiração + Rotação PA)</b>: apenas 7–8 costelas posteriores visíveis, cúpulas diafragmáticas elevadas, <b>bases pulmonares hipoventiladas (falsa congestão)</b> e coração alargado, somados à <b>rotação do tronco com assimetria das articulações esternoclaviculares (clavículas desalinhadas em relação aos processos espinhosos)</b> e distorção do mediastino');
       } else if (isScapOver) {
         reasons.push('<b>Erro 3 (Braços Soltos + Queixo Baixo)</b>: bordas mediais das <b>escápulas invadem</b> os pulmões e o <b>mento em "U" (queixo baixo) sobrepõe</b> os ápices pulmonares');
       }
@@ -1685,7 +1785,7 @@
           reasons.push(`<b>${kvp} kVp é baixo para Tórax PA</b>: o predomínio Fotoelétrico deixa as <b>costelas brancas e opacas</b> sobre os pulmões e não penetra o mediastino — use <b>105–125 kVp (ideal 115 kVp)</b>`);
         }
         if (expTimeMs > 25) {
-          reasons.push(`<b>tempo longo (${expTimeMs.toFixed(0)} ms em ${curMa} mA)</b> borra a <b>silhueta cardíaca</b> pelos batimentos — use <b>400–600 mA e 4 mAs (≤ 10 ms)</b>`);
+          reasons.push(`<b>tempo longo (${expTimeMs.toFixed(0)} ms em ${curMa} mA)</b> borra a <b>silhueta cardíaca</b> pelos batimentos — use <b>300–600 mA e 4 mAs (≤ 13 ms)</b>`);
         }
         if (sid < 165) {
           reasons.push(`<b>DFoFi curta (${sid} cm) ${isSupine ? 'na Mesa' : 'no Mural'}</b> aumenta a magnificação geométrica do coração gerando <b>cardiomegalia falsa</b> — mantenha <b>DFoFi 180 cm</b>`);
@@ -1742,10 +1842,10 @@
     if (isSupine) tags.push('<span class="ptag err">TÓRAX AP (DECÚBITO) · Elevação Diafragmática Visceral + Coração Longe do RI</span>');
     else if (isLatRotErr) tags.push('<span class="ptag err">Erro 2: Ortostase Direita (DOFi 14 cm) + Rotação · Falsa Cardiomegalia + Costelas Duplicadas</span>');
     else if (isExpErr && !isLatProj) {
-      tags.push('<span class="ptag err">Erro 1: Expiração (7–8 Costelas · Traqueia sem Radiotransparência)</span>');
+      tags.push('<span class="ptag err">Erro 1: Expiração (7–8 Costelas · Bases Hipoventiladas / Falsa Congestão)</span>');
       tags.push('<span class="ptag err">Rotação PA (Clavículas Assimétricas)</span>');
     }
-    else if (isExpErr) tags.push('<span class="ptag err">Erro 1: Expiração (7–8 Costelas · Traqueia sem Radiotransparência)</span>');
+    else if (isExpErr) tags.push('<span class="ptag err">Erro 1: Expiração (7–8 Costelas · Bases Hipoventiladas / Falsa Congestão)</span>');
     else if (isScapOver && isLatProj) tags.push('<span class="ptag err">Erro 3 no Perfil (Braços Abaixados): Úmero Sobreposto nos Ápices e Espaço Retroesternal</span>');
     else if (isScapOver) tags.push('<span class="ptag err">Erro 3: Escápulas nos Pulmões + Queixo em "U" nos Ápices</span>');
     else tags.push(`<span class="ptag ok">2ª Inspiração (10 Costelas) · Seios Costofrênicos ${pathology === 'pneumonia' ? 'Incluídos' : 'Livres'}</span>`);
@@ -1844,6 +1944,9 @@
         msg.textContent = `${regLabel} · ${curMa} mA × ${expTimeMs.toFixed(0)} ms = ${mas} mAs · DI ${diStr} · Colim. ${colX}×${colZ} cm · DFoFi ${sid} cm.`;
       }
     }
+
+    const latChangesEl = $('latChangesBox');
+    if (latChangesEl) latChangesEl.hidden = !isLatProj;
   }
 
     /**
