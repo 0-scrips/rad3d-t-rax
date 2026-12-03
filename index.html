@@ -7,7 +7,7 @@
   <meta name="description" content="Simulador 3D interativo de física das radiações e radiologia: geração de raios X, interações fotoelétrica e Compton, grade antidifusora e detector digital." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Orbitron:wght@500;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet" />
   <script async src="https://ga.jspm.io/npm:es-module-shims@1.8.2/dist/es-module-shims.js"></script>
   <script type="importmap">
     {
@@ -25,7 +25,7 @@
 
   <!-- ================= TOP BAR ================= -->
   <header id="topbar">
-    <div class="brand">RADLAB<span>//</span>SIM-X <small>Física das Radiações</small></div>
+    <div class="brand" title='RADLAB // SIM-X · Idealizado por William Santos ("William Roentgen")'>RADLAB<span>//</span>SIM-X <small>Física das Radiações · © 2026 William Santos</small></div>
     <nav id="cams">
       <button class="cam-btn" data-cam="0" id="cam1"><b>Câmera 1: Interior da Ampola (Geração)</b><small>Cátodo, filamento e ânodo giratório</small></button>
       <button class="cam-btn" data-cam="1" id="cam2"><b>Câmera 2: Interação no Paciente (Fotoelétrico/Compton)</b><small>Atenuação em tecido mole e osso</small></button>
@@ -332,6 +332,19 @@
 
     <!-- ABA 3 DIREITA: REFERÊNCIAS BIBLIOGRÁFICAS (ABNT NBR 6023:2018) -->
     <div id="tabRefs" class="tab-pane">
+      <div class="author-card">
+        <div class="author-head">
+          <span>Créditos &amp; Autoria</span>
+          <small>© 2026</small>
+        </div>
+        <div class="author-name">
+          <span>William Santos</span>
+          <span class="author-alias">aka "William Roentgen" ☢</span>
+        </div>
+        <div class="author-meta">Idealização, curadoria radiológica (Tórax PA e Perfil) e direção técnica para ensino em Técnico em Radiologia.</div>
+        <div class="author-note">Prototipagem 3D/web assistida por IA · Código e modelagem sob direção humana · Todos os direitos reservados.</div>
+      </div>
+
       <section style="margin-bottom:0;">
         <h3>Referências Bibliográficas <small>ABNT NBR 6023</small></h3>
         <p class="abnt-intro">Base científica, técnica e normativa utilizada na modelagem física, anatômica e radiológica deste simulador:</p>
