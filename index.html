@@ -25,7 +25,7 @@
 
   <!-- ================= TOP BAR ================= -->
   <header id="topbar">
-    <div class="brand" title='RADLAB // SIM-X · Idealizado por William Santos ("William Roentgen")'>RADLAB<span>//</span>SIM-X <small>Física das Radiações · © 2026 William Santos</small></div>
+    <div class="brand" title="RADLAB // SIM-X · Idealizado por William Santos">RADLAB<span>//</span>SIM-X <small>Física das Radiações · © 2026 William Santos</small></div>
     <nav id="cams">
       <button class="cam-btn" data-cam="0" id="cam1"><b>Câmera 1: Interior da Ampola (Geração)</b><small>Cátodo, filamento e ânodo giratório</small></button>
       <button class="cam-btn" data-cam="1" id="cam2"><b>Câmera 2: Interação no Paciente (Fotoelétrico/Compton)</b><small>Atenuação em tecido mole e osso</small></button>
@@ -118,6 +118,7 @@
           <button type="button" class="ma-pill" data-ma="500">500</button>
           <button type="button" class="ma-pill" data-ma="600">600</button>
         </div>
+        <div id="maWearWarn" class="ma-wear-warn" hidden></div>
       </div>
 
       <div class="ctrl">
@@ -137,6 +138,7 @@
             <small>300–600 mA · Alta Carga</small>
           </button>
         </div>
+        <div id="focusThoraxWarn" class="ma-wear-warn" hidden></div>
       </div>
 
       <button id="btnPrep" class="big-btn prep">
@@ -151,7 +153,7 @@
       </button>
 
       <div class="heat">
-        <div class="mini-row" style="margin-top:0;"><span>Rotor: <b id="rpm">0</b> rpm</span><span>Filamento: <b id="filT">--</b> K</span></div>
+        <div class="mini-row" style="margin-top:0;"><span>Rotor: <b id="rpm">0</b> rpm</span><span>Filamento: <b id="filT">--</b> °C</span></div>
         <div class="mini-row" style="margin-top:5px; padding-top:5px; border-top:1px dotted rgba(0,229,255,0.18);">
           <span>Temp. do Óleo: <b id="oilTempOut" style="color:var(--amber);">28 °C</b></span>
           <span>Fole: <b id="bellowsOut" style="color:var(--cyan);">Normal (0%)</b></span>
@@ -198,7 +200,7 @@
       <div class="ctrl">
         <div class="ctrl-head"><label for="sid">DFoFi / SID (Dist. Foco-Filme)</label><output id="sidOut">180 cm</output></div>
         <input type="range" id="sid" min="100" max="180" step="1" value="180" />
-        <div class="scale"><span>100 cm (Mesa Padrão)</span><span>Lei 1/d² &amp; Magnif.</span><span>180 cm (Tórax PA)</span></div>
+        <div class="scale"><span>100 cm (Mesa Padrão)</span><span>Lei 1/d² &amp; Magnif.</span><span id="sidMaxLabel">180 cm (Tórax PA)</span></div>
       </div>
 
       <div class="ctrl">
@@ -338,8 +340,7 @@
           <small>© 2026</small>
         </div>
         <div class="author-name">
-          <span>William Santos</span>
-          <span class="author-alias">aka "William Roentgen" ☢</span>
+          <span class="author-alias">William Santos ☢</span>
         </div>
         <div class="author-meta">Idealização, curadoria radiológica (Tórax PA e Perfil) e direção técnica para ensino em Técnico em Radiologia.</div>
         <div class="author-note">Prototipagem 3D/web assistida por IA · Código e modelagem sob direção humana · Todos os direitos reservados.</div>
@@ -356,7 +357,7 @@
           <li>CONSELHO NACIONAL DE TÉCNICOS EM RADIOLOGIA (CONTER). <b>Resolução CONTER nº 15, de 12 de dezembro de 2011</b>. Reformula o Código de Ética dos Profissionais das Técnicas Radiológicas e revoga a Resolução CONTER nº 06/2006. Brasília, DF: CONTER, 2011.</li>
           <li>GOODMAN, Lawrence R. <b>Felson’s principles of chest roentgenology</b>: a programmed text. 5th ed. Philadelphia: Elsevier, 2021.</li>
           <li>HERRING, William. <b>Learning radiology</b>: recognizing the basics. 5th ed. Philadelphia: Elsevier, 2024.</li>
-          <li>LAMPIGNANO, John P.; KENDRICK, Leslie E. <b>Bontrager tratado de posicionamento radiográfico e anatomia associada</b>. 9. ed. Rio de Janeiro: Elsevier, 2018.</li>
+          <li>LAMPIGNANO, John P.; KENDRICK, Leslie E. <b>Bontrager tratado de posicionamento radiográfico e anatomia associada</b>. 10. ed. Rio de Janeiro: GEN Guanabara Koogan, 2023.</li>
           <li>REED, James C. <b>Chest radiology</b>: patterns and differential diagnoses. 7th ed. Philadelphia: Elsevier, 2019.</li>
         </ul>
       </section>
@@ -3252,7 +3253,21 @@
       $('lockRCState').textContent = state.lockRC ? 'ATIVO' : 'OFF';
     }
 
+    function syncSidLimit() {
+      const sidEl = $('sid');
+      const maxLbl = $('sidMaxLabel');
+      const isTable = state.receptor === 'table';
+      const maxSid = isTable ? 150 : 180;
+      if (sidEl) sidEl.max = String(maxSid);
+      if (isTable) {
+        state.sid = Math.min(state.sid, 150);
+      }
+      if (sidEl) sidEl.value = state.sid;
+      if (maxLbl) maxLbl.textContent = isTable ? '150 cm (Limite Vertical)' : '180 cm (Tórax PA)';
+    }
+
     function updateTechnique() {
+      syncSidLimit();
       syncAutoCenterRC();
       const ma = mA();
       const regDef = REGION_DEFS[state.region] || REGION_DEFS.thorax_pa;
@@ -3264,10 +3279,28 @@
       const maIdx = MA_STATIONS.indexOf(ma);
       if (maIdx >= 0 && $('maSlider')) $('maSlider').value = maIdx;
       document.querySelectorAll('#maPills .ma-pill').forEach((b) => b.classList.toggle('active', +b.dataset.ma === ma));
+      const maWearEl = $('maWearWarn');
+      if (maWearEl) {
+        if (ma >= 500) {
+          maWearEl.textContent = `⚠ Corrente alta (${ma} mA): eleva a temperatura do filamento de tungstênio e acelera seu desgaste (evaporação térmica). Use apenas quando precisar reduzir ainda mais o tempo de disparo.`;
+          maWearEl.hidden = false;
+        } else {
+          maWearEl.hidden = true;
+        }
+      }
 
       if ($('masOut')) $('masOut').textContent = state.mas + ' mAs';
       if ($('focusOut')) $('focusOut').textContent = state.focus === 'fine' ? '0,6 mm (≤200 mA)' : '1,2 mm (300–600 mA)';
       document.querySelectorAll('#focusSeg button').forEach((b) => b.classList.toggle('active', b.dataset.focus === state.focus));
+      const focusWarnEl = $('focusThoraxWarn');
+      if (focusWarnEl) {
+        if (state.focus === 'fine') {
+          focusWarnEl.textContent = '⚠ Foco Fino (0,6 mm) no Tórax: limita a corrente a ≤ 200 mA e obriga a tempos de exposição mais longos, aumentando o risco de borramento cinético do coração e dos vasos pulmonares. Ideal para extremidades imóveis; no tórax, priorize Foco Grosso (≥ 300 mA) para congelar o movimento.';
+          focusWarnEl.hidden = false;
+        } else {
+          focusWarnEl.hidden = true;
+        }
+      }
 
       // Resumo da técnica padrão da incidência no botão de preset
       const pTimeMs = Math.round((regDef.mas / regDef.ma) * 1000);
@@ -3304,6 +3337,9 @@
       if (newMa >= 300 && state.focus === 'fine') {
         state.focus = 'coarse';
         log(`Proteção térmica de filamento: estação ${newMa} mA (≥ 300 mA) comutou automaticamente para Foco Grosso (1,2 mm)`, 'warn');
+      } else if (newMa <= 200 && state.focus === 'coarse') {
+        state.focus = 'fine';
+        log(`Comutação automática de foco: estação ${newMa} mA (≤ 200 mA) ativou o Foco Fino (0,6 mm)`, 'warn');
       }
       updateTechnique();
     }
@@ -3380,6 +3416,7 @@
       }
 
       // Sincroniza sliders de hardware no DOM
+      syncSidLimit();
       $('tubeAngle').value = state.tubeAngle;
       $('sid').value = state.sid;
       $('kvp').value = state.kvp;
@@ -3491,7 +3528,7 @@
           meta = {
             badge: 'Padrão · Perfil Esquerdo',
             isErr: false,
-            html: '<b>Exame Padrão – Perfil Esquerdo (Bontrager):</b> Ortostase lateral <b>ESQUERDA</b> (lado esquerdo encostado no Bucky Mural para reduzir a DOR e a magnificação cardíaca, liberando o espaço retrocardíaco para patologias), plano mediossagital paralelo ao receptor, braços elevados acima da cabeça, queixo erguido, DFoFi 180 cm e apneia na 2ª inspiração profunda.',
+            html: '<b>Exame Padrão – Perfil Esquerdo (Bontrager):</b> Ortostase lateral <b>ESQUERDA</b> (lado esquerdo encostado no Bucky Mural para reduzir a DOR e a magnificação cardíaca, liberando o espaço retrocardíaco para patologias), plano mediossagital paralelo ao receptor, braços erguidos e cruzados acima da cabeça (cotovelos fletidos), queixo elevado, DFoFi 180 cm e apneia na 2ª inspiração profunda.',
             logMsg: 'Padrão Ouro Perfil Esquerdo ATIVADO: lado esquerdo encostado no Bucky Mural (DOFi cardíaca 6 cm) + braços elevados + 2ª inspiração.',
             logType: 'ok'
           };
@@ -3575,6 +3612,7 @@
         $('tubePos').value = state.buckyPos;
       }
 
+      syncSidLimit();
       const meta = updateScenarioBannerUI(scen);
       updateTechnique();
       if (state.activeCam === 1 && engine3d.goCam) engine3d.goCam(1);
@@ -3588,6 +3626,7 @@
     function setReceptorUI(rec) {
       state.receptor = rec;
       document.querySelectorAll('#receptorSeg button').forEach((b) => b.classList.toggle('active', b.dataset.receptor === rec));
+      syncSidLimit();
       syncScenarioButtonsForRegion();
       updatePathologyInfoUI();
     }
@@ -3633,6 +3672,7 @@
         setReceptorUI('table');
         updateScenarioBannerUI('err_supine');
       }
+      syncSidLimit();
       updateTechnique();
     }
 
@@ -3698,7 +3738,7 @@
     });
 
     $('sid').addEventListener('input', (e) => {
-      state.sid = +e.target.value;
+      state.sid = Math.min(+e.target.value, state.receptor === 'table' ? 150 : 180);
       updateTechnique();
     });
 
@@ -4166,53 +4206,67 @@
 
       if (leftArmFullGroup && rightArmFullGroup && leftElbowGroup && rightElbowGroup) {
         const isPAStd = isWall && !isLat && !isScapErr;
-        let tgtArmY = 0, tgtArmZ = 0, tgtElbY = 0, tgtElbZ = 0;
+        let tgtArmXL = 0, tgtArmXR = 0, tgtArmYL = 0, tgtArmYR = 0, tgtArmZL = 0, tgtArmZR = 0;
+        let tgtElbXL = 0, tgtElbXR = 0, tgtElbYL = 0, tgtElbYR = 0, tgtElbZL = 0, tgtElbZR = 0;
         let tgtShX = 2.64, tgtShY = -0.02;
         let tgtHandRotX = 0, tgtHandRotY = 0;
         if (isWall && isLat && !isScapErr) {
-          // Perfil Esquerdo Padrão: braços elevados acima da cabeça, mais alinhados ao crânio para não invadir a coluna do Bucky Mural
-          tgtArmZ = -2.65;
-          tgtArmY = -0.06;
-          tgtElbZ = -0.52;
-          tgtElbY = -0.22;
+          // Perfil Esquerdo Padrão (Bontrager 10ª ed. Fig. 2.58): braços erguidos e cruzados acima do topo do crânio
+          // com cotovelos fletidos (~100°), pequena diferença ântero-posterior entre os antebraços para evitar clipping
+          tgtShX = 2.80;
+          tgtShY = 0.08;
+          tgtArmZL = -2.84;
+          tgtArmZR = -2.98;
+          tgtArmYL = 0.09;
+          tgtArmYR = -0.09;
+          tgtArmXL = 0.06;
+          tgtArmXR = -0.06;
+          tgtElbZL = 0.08;
+          tgtElbZR = -0.06;
+          tgtElbYL = 1.12;
+          tgtElbYR = -1.12;
+          tgtElbXL = -0.10;
+          tgtElbXR = 0.10;
         } else if (isPAStd) {
           // Tórax PA Padrão (Bontrager): ombros abaixados e rodados à frente, cotovelos parcialmente fletidos e projetados adiante,
           // dorso das mãos apoiado na região inferior dos quadris com palmas voltadas para fora
           tgtShX = 2.56;
           tgtShY = 0.09;
-          tgtArmZ = -0.34;
-          tgtArmY = 0.26;
-          tgtElbZ = 0.80;
-          tgtElbY = -0.66;
+          tgtArmZL = tgtArmZR = -0.34;
+          tgtArmYL = -0.26;
+          tgtArmYR = 0.26;
+          tgtElbZL = tgtElbZR = 0.80;
+          tgtElbYL = 0.66;
+          tgtElbYR = -0.66;
           tgtHandRotX = -Math.PI / 2;
           tgtHandRotY = -0.15;
         } else if (!isWall) {
           // Deitado na Mesa Bucky: braços estendidos ao lado do corpo
-          tgtArmZ = 0.0;
-          tgtArmY = 0.05;
-          tgtElbZ = 0.0;
-          tgtElbY = 0.0;
+          tgtArmYL = -0.05;
+          tgtArmYR = 0.05;
         } else {
           // Erro 3 (Braços Soltos / Abaixados em PA ou Perfil): braços pendentes ao longo do tórax lateral
-          tgtArmZ = 0.0;
-          tgtArmY = 0.04;
-          tgtElbZ = 0.0;
-          tgtElbY = 0.0;
+          tgtArmYL = -0.04;
+          tgtArmYR = 0.04;
         }
         leftArmFullGroup.position.x += (tgtShX - leftArmFullGroup.position.x) * mechLerp;
         rightArmFullGroup.position.x += (tgtShX - rightArmFullGroup.position.x) * mechLerp;
         leftArmFullGroup.position.y += (tgtShY - leftArmFullGroup.position.y) * mechLerp;
         rightArmFullGroup.position.y += (tgtShY - rightArmFullGroup.position.y) * mechLerp;
 
-        leftArmFullGroup.rotation.z += (tgtArmZ - leftArmFullGroup.rotation.z) * mechLerp;
-        rightArmFullGroup.rotation.z += (tgtArmZ - rightArmFullGroup.rotation.z) * mechLerp;
-        leftArmFullGroup.rotation.y += (-tgtArmY - leftArmFullGroup.rotation.y) * mechLerp;
-        rightArmFullGroup.rotation.y += (tgtArmY - rightArmFullGroup.rotation.y) * mechLerp;
+        leftArmFullGroup.rotation.x += (tgtArmXL - leftArmFullGroup.rotation.x) * mechLerp;
+        rightArmFullGroup.rotation.x += (tgtArmXR - rightArmFullGroup.rotation.x) * mechLerp;
+        leftArmFullGroup.rotation.z += (tgtArmZL - leftArmFullGroup.rotation.z) * mechLerp;
+        rightArmFullGroup.rotation.z += (tgtArmZR - rightArmFullGroup.rotation.z) * mechLerp;
+        leftArmFullGroup.rotation.y += (tgtArmYL - leftArmFullGroup.rotation.y) * mechLerp;
+        rightArmFullGroup.rotation.y += (tgtArmYR - rightArmFullGroup.rotation.y) * mechLerp;
 
-        leftElbowGroup.rotation.z += (tgtElbZ - leftElbowGroup.rotation.z) * mechLerp;
-        rightElbowGroup.rotation.z += (tgtElbZ - rightElbowGroup.rotation.z) * mechLerp;
-        leftElbowGroup.rotation.y += (-tgtElbY - leftElbowGroup.rotation.y) * mechLerp;
-        rightElbowGroup.rotation.y += (tgtElbY - rightElbowGroup.rotation.y) * mechLerp;
+        leftElbowGroup.rotation.x += (tgtElbXL - leftElbowGroup.rotation.x) * mechLerp;
+        rightElbowGroup.rotation.x += (tgtElbXR - rightElbowGroup.rotation.x) * mechLerp;
+        leftElbowGroup.rotation.z += (tgtElbZL - leftElbowGroup.rotation.z) * mechLerp;
+        rightElbowGroup.rotation.z += (tgtElbZR - rightElbowGroup.rotation.z) * mechLerp;
+        leftElbowGroup.rotation.y += (tgtElbYL - leftElbowGroup.rotation.y) * mechLerp;
+        rightElbowGroup.rotation.y += (tgtElbYR - rightElbowGroup.rotation.y) * mechLerp;
 
         if (leftHandGroup && rightHandGroup) {
           leftHandGroup.rotation.x += (-tgtHandRotX - leftHandGroup.rotation.x) * mechLerp;
@@ -4498,7 +4552,17 @@
         if ($('heatBar')) $('heatBar').style.width = (hT * 100).toFixed(1) + '%';
         if ($('heatOut')) $('heatOut').textContent = `${(hT * 100).toFixed(1).replace('.', ',')} % · ${fmt(state.heat)} HU`;
         if ($('rpm')) $('rpm').textContent = fmt(state.rotor * 3400);
-        if ($('filT')) $('filT').textContent = fmt(1300 + 1300 * state.filament);
+        const filTEl = $('filT');
+        if (filTEl) {
+          const curMaVal = mA();
+          const maNorm = clamp((curMaVal - 50) / 550, 0, 1);
+          const filMax = state.focus === 'fine' ? 0.85 : 1.0;
+          const filHeat = clamp((state.filament - 0.12) / (filMax - 0.12), 0, 1);
+          const standbyC = 1100 + 210 * Math.pow(maNorm, 1.15);
+          const peakC = 2050 + 570 * Math.pow(maNorm, 1.045);
+          filTEl.textContent = fmt(standbyC + (peakC - standbyC) * filHeat);
+          filTEl.style.color = curMaVal >= 500 ? 'var(--amber)' : 'var(--text)';
+        }
         const oilTempEl = $('oilTempOut');
         const oilDeg = Math.round(state.oilTemp);
         if (oilTempEl) {

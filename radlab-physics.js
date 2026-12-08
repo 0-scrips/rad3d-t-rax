@@ -206,9 +206,9 @@
       title: 'Receptor Digital (DR · Painel Plano 43×43 cm)',
       body: `
         <p>Detector de <b>Radiografia Digital Direta (DR)</b> de painel plano (<b>43×43 cm</b> no simulador) que captura os fótons transmitidos através do paciente e da grade, convertendo-os em sinal elétrico proporcional para reconstrução imediata da imagem.</p>
-        <p>Apesar da ampla faixa dinâmica digital, o controle rigoroso da carga (<b>mAs</b>) e o <b>controle do índice de exposição do detector (DI)</b> permanecem indispensáveis: <b>mAs baixo demais</b> gera <b>ruído quântico (moteado)</b> por falta de fótons, enquanto <b>mAs alto demais</b> causa saturação radiolúcida e <b>dose desnecessária (violação ALARA)</b>.</p>
-        <div class="formula">Resumo prático: Acertar o mAs evita imagem granulada (mAs baixo) e dose desnecessária fora do ALARA (mAs alto).</div>
-        <div class="clinical"><b>Padrão ANVISA (IN 90/2021):</b> O uso do DI/EI impede o fenômeno de <i>dose creep</i> (aumento silencioso da dose em sistemas digitais), mantendo a exposição dentro da faixa diagnóstica ótima.</div>
+        <p>Apesar da ampla faixa dinâmica digital, o controle rigoroso da carga (<b>mAs</b>) permanece indispensável: <b>mAs baixo demais</b> gera <b>ruído quântico (moteado)</b> por falta de fótons, enquanto <b>mAs alto demais</b> causa saturação radiolúcida e <b>excesso de dose (violação ALARA)</b>.</p>
+        <div class="formula">Resumo prático: Acertar o mAs evita imagem granulada (mAs baixo) e excesso de dose fora do ALARA (mAs alto).</div>
+        <div class="clinical"><b>Padrão ANVISA (IN 90/2021):</b> O controle rigoroso do <b>mAs</b> impede o fenômeno de <i>dose creep</i> (aumento silencioso da dose em sistemas digitais), mantendo a exposição dentro da faixa diagnóstica ótima.</div>
       `
     },
     bucky_sid: {
@@ -507,7 +507,7 @@
    * massa cervicotorácica radiopaca no topo estreitando os ápices, seio costofrênico posterior agudo em "V" à esquerda sobre abdome homogêneo
    * e gradiente realista em T1–T12 à esquerda (T1–T4 brancos → T5–T8 médios → T9–T12 progressivamente escuros · "Sinal da Coluna", Fig. 2.59 do Bontrager).
    */
-  function computeThoraxLatPixel(nxPhantom, nySoft, nxBone, nyBone, cosObl, edgeSharp, isPoorInsp = false, isExpErr = false, isLatRotErr = false, isArmsErr = false, pathology = 'normal') {
+  function computeThoraxLatPixel(nxPhantom, nySoft, nxBone, nyBone, cosObl, edgeSharp, isPoorInsp = false, isExpErr = false, isLatRotErr = false, isArmsErr = false, pathology = 'normal', thoraxMotionBlurPx = 0) {
     let inSoft = 0, softThickness = 0, mediastinumDensity = 0, vascularDensity = 0;
     let inBone = 0, fracRadiolucency = 0, lungAirFrac = 0;
 
@@ -579,7 +579,8 @@
       // Hilo pulmonar suave e trama broncovascular ramificada (centro hilar em nx ~ -0.02, ny ~ -0.09)
       const radHilo = Math.hypot((nxBone + 0.02) * 1.1, nyBone + 0.09);
       const vBranch = 0.5 + 0.5 * Math.sin(Math.atan2(nyBone + 0.09, nxBone + 0.02) * 11 + radHilo * 18);
-      vascularDensity = clamp(Math.exp(-radHilo * 3.1) * (0.24 + 0.18 * vBranch) * edgeEnv * diaEnv, 0, 0.50);
+      const latVesselSharp = thoraxMotionBlurPx > 0 ? clamp(1 - thoraxMotionBlurPx * 0.24, 0.40, 1) : 1;
+      vascularDensity = clamp(Math.exp(-radHilo * 3.1) * (0.24 + 0.18 * vBranch) * edgeEnv * diaEnv * latVesselSharp, 0, 0.50);
       mediastinumDensity = Math.max(mediastinumDensity, 0.22 * Math.exp(-Math.pow(radHilo / 0.095, 2)) * edgeEnv);
 
       // Patologia no Tórax Perfil Esquerdo: Pneumonia LID (póstero-inferior)
@@ -626,7 +627,7 @@
     }
 
     // Traqueia oblíqua radiolucente descendo até o hilo (nx +0.06 no topo até -0.02 no hilo)
-    // Em expiração (isExpErr), permanece radiolucente (escura), apenas ligeiramente mais estreita e com contraste aéreo suave
+    // Em expiração (isExpErr), funde-se ao tom cinza natural do mediastino superior (vestígio mínimo, sem parede nem pino branco)
     const xTrach = 0.06 - 0.08 * clamp((nyBone + 0.80) / 0.68, 0, 1);
     const trachBotY = isExpErr ? -0.14 : -0.12;
     const trachMaxD = isExpErr ? 0.032 : 0.036;
@@ -636,21 +637,20 @@
       if (dTr < trachMaxD) {
         const tWall = Math.exp(-Math.pow((dTr - (isExpErr ? 0.022 : 0.027)) / 0.008, 2));
         const tLumen = Math.exp(-Math.pow(dTr / trachLumW, 2));
-        const airwayLucency = tLumen * (isExpErr ? 0.44 : 0.62);
+        const airwayLucency = tLumen * (isExpErr ? 0.05 : 0.62);
         lungAirFrac = Math.max(lungAirFrac, airwayLucency);
-        mediastinumDensity = Math.max(mediastinumDensity, (isExpErr ? 0.18 : 0.20) * tWall);
+        if (!isExpErr) mediastinumDensity = Math.max(mediastinumDensity, 0.20 * tWall);
       }
     }
     // Pequeno anel bronquial escuro (brônquio principal en face) na extremidade inferior da traqueia (nx ~ -0.02, ny ~ -0.12)
     const bronchusHole = Math.hypot(nxBone + 0.02, nyBone + 0.12);
     const bronchRad = isExpErr ? 0.019 : 0.024;
     if (bronchusHole < bronchRad) {
-      const brLuc = (isExpErr ? 0.48 : 0.74) * (1 - bronchusHole / bronchRad);
+      const brLuc = (isExpErr ? 0.05 : 0.74) * (1 - bronchusHole / bronchRad);
       lungAirFrac = Math.max(lungAirFrac, brLuc);
-    } else if (bronchusHole < (isExpErr ? 0.029 : 0.034)) {
-      const wallCenter = isExpErr ? 0.022 : 0.027;
-      const wallEnv = 1 - Math.abs(bronchusHole - wallCenter) / 0.007;
-      mediastinumDensity = Math.max(mediastinumDensity, (isExpErr ? 0.18 : 0.24) * Math.max(0, wallEnv));
+    } else if (!isExpErr && bronchusHole < 0.034) {
+      const wallEnv = 1 - Math.abs(bronchusHole - 0.027) / 0.007;
+      mediastinumDensity = Math.max(mediastinumDensity, 0.24 * Math.max(0, wallEnv));
     }
 
     // 3. Silhueta Cardíaca em Gota com bordas suaves (apoiada no terço anterior do diafragma; ampliada em 1,34× no Erro 2 com DOFi 14 cm)
@@ -664,7 +664,7 @@
     const hTapTop = 1.0 - 0.20 * clamp(-hdy / 0.22, -0.35, 1.0);
     const heartD = Math.hypot(hu / (0.185 * hTapTop * latHeartScale), hv / (0.180 * latHeartScale));
     if (heartD < 1.08 && nxBone <= antChestX - 0.04) {
-      const hMask = Math.pow(clamp((1.08 - heartD) / 0.24, 0, 1), 1.15);
+      const hMask = Math.pow(clamp((1.08 - heartD) / (0.24 + 0.14 * thoraxMotionBlurPx), 0, 1), 1.15);
       const hDome = Math.sqrt(clamp(1 - Math.min(1, heartD * heartD), 0, 1));
       mediastinumDensity = Math.max(mediastinumDensity, ((isLatRotErr ? 0.56 : 0.42) + 0.28 * hDome) * hMask);
       lungAirFrac *= (1 - (isLatRotErr ? 0.76 : 0.64) * hMask);
@@ -865,6 +865,7 @@
     const prevImg = pctx ? pctx.createImageData(PW, PH) : null;
     const rawBriBuf = new Float32Array(PW * PH);
     const tmpBriBuf = new Float32Array(PW * PH);
+    const sharpBlurBuf = new Float32Array(PW * PH);
     const noiseField = new Float32Array(PW * PH);
     for (let i = 0; i < PW * PH; i++) noiseField[i] = gauss();
 
@@ -930,10 +931,10 @@
 
     // Penumbra geométrica nas bordas: Foco Fino (0,6 mm) vs. Foco Grosso (1,2 mm)
     const sodRatio = dofiCm / sodCm;
-    const edgeSharp = (focus === 'fine' ? 0.012 : 0.024) * (0.75 + 1.5 * sodRatio) * Math.sqrt(elongation);
+    const edgeSharp = (focus === 'fine' ? 0.009 : 0.028) * (0.75 + 1.5 * sodRatio) * Math.sqrt(elongation);
     const blurSigmaPx = focus === 'fine'
-      ? Math.max(0, (sodRatio - 0.14) * 2.0)
-      : (0.48 + sodRatio * 2.2);
+      ? Math.max(0, (sodRatio - 0.14) * 2.2)
+      : (0.78 + sodRatio * 4.0);
 
     // Contraste dependente do kVp e do fechamento da Colimação
     const boneContrast = clamp((0.92 - 0.56 * Math.pow(kvNorm, 0.85)) * colContrastBoost, 0.18, 0.98);
@@ -970,8 +971,9 @@
 
     // Em Tórax, tempo longo (> 25 ms no PA ou > 30 ms no Perfil) adiciona borramento cinético cardíaco/vascular e DFoFi curta (< 180 cm) amplia o coração
     const motionBlurThreshMs = activeProjRegion === 'thorax_lat' ? 30 : 25;
-    const thoraxMotionBlurPx = clamp((expTimeMs - motionBlurThreshMs) / 55, 0, 2.6);
-    const totalBlurSigmaPx = blurSigmaPx + thoraxMotionBlurPx * 0.65;
+    const excessMs = Math.max(0, expTimeMs - motionBlurThreshMs);
+    const thoraxMotionBlurPx = excessMs > 0 ? clamp(0.55 + excessMs / 24, 0, 3.2) : 0;
+    const totalBlurSigmaPx = blurSigmaPx + thoraxMotionBlurPx * 0.85;
 
     // Passo 1: Calcula a projeção radiográfica real conforme a região anatômica atingida pelo feixe
     for (let y = 0; y < PH; y++) {
@@ -993,7 +995,7 @@
         let inBone = 0, fracRadiolucency = 0, lungAirFrac = 0;
 
         if (activeProjRegion === 'thorax_lat') {
-          const latPx = computeThoraxLatPixel(nxPhantom, nySoft, nxBone, nyBone, cosObl, edgeSharp, isPoorInsp, isExpErr, isLatRotErr, isScapOver, pathology);
+          const latPx = computeThoraxLatPixel(nxPhantom, nySoft, nxBone, nyBone, cosObl, edgeSharp, isPoorInsp, isExpErr, isLatRotErr, isScapOver, pathology, thoraxMotionBlurPx);
           inSoft = latPx.inSoft;
           softThickness = latPx.softThickness;
           mediastinumDensity = latPx.mediastinumDensity;
@@ -1213,12 +1215,14 @@
             if (dLB < bHalfW) airwayLucency = Math.max(airwayLucency, Math.sqrt(1 - Math.pow(dLB / bHalfW, 2)) * 0.85);
           }
           if (isExpErr) {
-            airwayLucency *= 0.65;
+            airwayLucency *= 0.06;
           }
           if (airwayLucency > 0) {
-            mediastinumDensity *= (1 - (isExpErr ? 0.42 : 0.58) * airwayLucency);
-            lungAirFrac = Math.max(lungAirFrac, airwayLucency * (isExpErr ? 0.38 : 0.52));
-            fracRadiolucency = Math.max(fracRadiolucency, airwayLucency * (isExpErr ? 0.24 : 0.34));
+            mediastinumDensity *= (1 - (isExpErr ? 0.12 : 0.58) * airwayLucency);
+            if (!isExpErr) {
+              lungAirFrac = Math.max(lungAirFrac, airwayLucency * 0.52);
+              fracRadiolucency = Math.max(fracRadiolucency, airwayLucency * 0.34);
+            }
           }
 
           // 7. Hilos Pulmonares e Trama Broncovascular Dicotômica (com congestão basal em Expiração e cefalização apical em Decúbito)
@@ -1438,6 +1442,15 @@
     // Passo 2: Aplica Gaussian Blur 2D proporcional à penumbra geométrica + borramento cinético cardíaco em Tórax
     blurPreviewBuffer(rawBriBuf, tmpBriBuf, PW, PH, totalBlurSigmaPx);
 
+    // Realce de nitidez (unsharp mask) no Foco Fino com tempo curto (antes do ruído quântico)
+    if (focus === 'fine' && thoraxMotionBlurPx === 0) {
+      sharpBlurBuf.set(rawBriBuf);
+      blurPreviewBuffer(sharpBlurBuf, tmpBriBuf, PW, PH, 1.0);
+      for (let i = 0; i < rawBriBuf.length; i++) {
+        rawBriBuf[i] = clamp(rawBriBuf[i] + 0.32 * (rawBriBuf[i] - sharpBlurBuf[i]), 0, 255);
+      }
+    }
+
     // Passo 3: Adiciona Ruído Quântico dentro do campo colimado e renderiza a máscara das lâminas de chumbo (colX × colZ) fora
     const shutterPenumbra = focus === 'fine' ? 0.016 : 0.032;
     for (let y = 0; y < PH; y++) {
@@ -1613,19 +1626,19 @@
     // Tag dedicada de mAs / Exposição (EI/DI)
     let expTagHtml = '';
     if (expSeverity === 'ideal') {
-      expTagHtml = `<span class="ptag ok">${mas} mAs · DI ${diStr} (Exposição Ideal)</span>`;
+      expTagHtml = `<span class="ptag ok">${mas} mAs (Exposição Ideal)</span>`;
     } else if (expSeverity === 'critical') {
       expTagHtml = isOverExp
-        ? `<span class="ptag err">${mas} mAs · DI ${diStr} (Superexposição Crítica / Queimada)</span>`
-        : `<span class="ptag err">${mas} mAs · DI ${diStr} (Subexposição Crítica / Ruído Quântico)</span>`;
+        ? `<span class="ptag err">${mas} mAs (Superexposição Crítica / Queimada)</span>`
+        : `<span class="ptag err">${mas} mAs (Subexposição Crítica / Ruído Quântico)</span>`;
     } else if (expSeverity === 'moderate') {
       expTagHtml = isOverExp
-        ? `<span class="ptag warn">${mas} mAs · DI ${diStr} (Superexposição Moderada · ALARA)</span>`
-        : `<span class="ptag warn">${mas} mAs · DI ${diStr} (Subexposição Moderada · Ruído)</span>`;
+        ? `<span class="ptag warn">${mas} mAs (Superexposição Moderada · ALARA)</span>`
+        : `<span class="ptag warn">${mas} mAs (Subexposição Moderada · Ruído)</span>`;
     } else {
       expTagHtml = isOverExp
-        ? `<span class="ptag warn">${mas} mAs · DI ${diStr} (Dose Elevada · ALARA)</span>`
-        : `<span class="ptag warn">${mas} mAs · DI ${diStr} (Subexposição Leve)</span>`;
+        ? `<span class="ptag warn">${mas} mAs (Dose Elevada · ALARA)</span>`
+        : `<span class="ptag warn">${mas} mAs (Subexposição Leve)</span>`;
     }
 
     let fracDetectPct = 0;
@@ -1678,21 +1691,21 @@
       } else {
         if (expSeverity === 'critical') {
           if (isOverExp) {
-            reasons.push(`<b>superexposição severa (${mas} mAs · DI ${diStr} · ${Math.round(relExpPct)}% do alvo)</b> com saturação/queima da imagem radiolúcida e <b>violação crítica de dose (ALARA)</b> — reduza para <b>${targetMas} mAs</b>`);
+            reasons.push(`<b>superexposição severa (${mas} mAs · ${Math.round(relExpPct)}% do alvo)</b> com saturação/queima da imagem radiolúcida e <b>violação crítica de dose (ALARA)</b> — reduza para <b>${targetMas} mAs</b>`);
           } else {
-            reasons.push(`<b>subexposição severa (${mas} mAs · DI ${diStr} · ${Math.round(relExpPct)}% do alvo)</b> com <b>ruído quântico extremo (moteado)</b> comprometendo o espaço retrocardíaco e a coluna — ajuste para <b>${targetMas} mAs</b>`);
+            reasons.push(`<b>subexposição severa (${mas} mAs · ${Math.round(relExpPct)}% do alvo)</b> com <b>ruído quântico extremo (moteado)</b> comprometendo o espaço retrocardíaco e a coluna — ajuste para <b>${targetMas} mAs</b>`);
           }
         } else if (expSeverity === 'moderate') {
           if (isOverExp) {
-            reasons.push(`<b>superexposição moderada (${mas} mAs · DI ${diStr})</b> escurece excessivamente o espaço retroesternal e eleva a dose ao paciente (ALARA) — ideal <b>${targetMas} mAs</b>`);
+            reasons.push(`<b>superexposição moderada (${mas} mAs)</b> escurece excessivamente o espaço retroesternal e eleva a dose ao paciente (ALARA) — ideal <b>${targetMas} mAs</b>`);
           } else {
-            reasons.push(`<b>subexposição moderada (${mas} mAs · DI ${diStr})</b> aumenta o ruído quântico sobre a coluna torácica — ajuste para <b>${targetMas} mAs</b>`);
+            reasons.push(`<b>subexposição moderada (${mas} mAs)</b> aumenta o ruído quântico sobre a coluna torácica — ajuste para <b>${targetMas} mAs</b>`);
           }
         } else if (expSeverity === 'mild') {
           if (isOverExp) {
-            reasons.push(`<b>dose levemente elevada (${mas} mAs · DI ${diStr})</b> fora da faixa ideal (ALARA) — ajuste para <b>${targetMas} mAs</b>`);
+            reasons.push(`<b>dose levemente elevada (${mas} mAs)</b> fora da faixa ideal (ALARA) — ajuste para <b>${targetMas} mAs</b>`);
           } else {
-            reasons.push(`<b>subexposição leve (${mas} mAs · DI ${diStr})</b> reduz a relação sinal-ruído — ajuste para <b>${targetMas} mAs</b>`);
+            reasons.push(`<b>subexposição leve (${mas} mAs)</b> reduz a relação sinal-ruído — ajuste para <b>${targetMas} mAs</b>`);
           }
         }
         if (kvp < 115) {
@@ -1722,6 +1735,8 @@
       else tags.push(`<span class="ptag err">Tempo ${expTimeMs.toFixed(0)} ms (Borramento Cinético)</span>`);
 
       tags.push(expTagHtml);
+      if (curMa >= 500) tags.push(`<span class="ptag warn">Alto mA (${curMa} mA · Maior Desgaste do Filamento)</span>`);
+      if (focus === 'fine') tags.push('<span class="ptag warn">Foco Fino (0,6 mm · Limita mA ≤ 200 / Uso em Extremidades)</span>');
 
       if (receptor === 'wall' && sid >= 165) tags.push(`<span class="ptag ok">Mural ${sid} cm · Esq. Encostado</span>`);
       else if (receptor === 'wall' && sid < 165) tags.push(`<span class="ptag warn">DFoFi curta (${sid} cm) no Mural</span>`);
@@ -1764,21 +1779,21 @@
       } else {
         if (expSeverity === 'critical') {
           if (isOverExp) {
-            reasons.push(`<b>superexposição severa (${mas} mAs · DI ${diStr} · ${Math.round(relExpPct)}% do alvo)</b> com saturação/queima da imagem radiolúcida e <b>dose excessiva ao paciente (ALARA)</b> — reduza para <b>4 mAs</b>`);
+            reasons.push(`<b>superexposição severa (${mas} mAs · ${Math.round(relExpPct)}% do alvo)</b> com saturação/queima da imagem radiolúcida e <b>dose excessiva ao paciente (ALARA)</b> — reduza para <b>4 mAs</b>`);
           } else {
-            reasons.push(`<b>subexposição severa (${mas} mAs · DI ${diStr} · ${Math.round(relExpPct)}% do alvo)</b> com <b>ruído quântico extremo (moteado)</b> impossibilitando avaliação confiável do parênquima — ajuste para <b>4 mAs</b>`);
+            reasons.push(`<b>subexposição severa (${mas} mAs · ${Math.round(relExpPct)}% do alvo)</b> com <b>ruído quântico extremo (moteado)</b> impossibilitando avaliação confiável do parênquima — ajuste para <b>4 mAs</b>`);
           }
         } else if (expSeverity === 'moderate') {
           if (isOverExp) {
-            reasons.push(`<b>superexposição moderada (${mas} mAs · DI ${diStr})</b> escurece excessivamente os campos pulmonares e eleva a dose (ALARA) — ideal <b>4 mAs</b>`);
+            reasons.push(`<b>superexposição moderada (${mas} mAs)</b> escurece excessivamente os campos pulmonares e eleva a dose (ALARA) — ideal <b>4 mAs</b>`);
           } else {
-            reasons.push(`<b>subexposição moderada (${mas} mAs · DI ${diStr})</b> gera ruído quântico (moteado) sobre o parênquima — ajuste para <b>4 mAs</b>`);
+            reasons.push(`<b>subexposição moderada (${mas} mAs)</b> gera ruído quântico (moteado) sobre o parênquima — ajuste para <b>4 mAs</b>`);
           }
         } else if (expSeverity === 'mild') {
           if (isOverExp) {
-            reasons.push(`<b>dose levemente elevada (${mas} mAs · DI ${diStr})</b> acima do protocolo ALARA — ideal <b>4 mAs</b>`);
+            reasons.push(`<b>dose levemente elevada (${mas} mAs)</b> acima do protocolo ALARA — ideal <b>4 mAs</b>`);
           } else {
-            reasons.push(`<b>subexposição leve (${mas} mAs · DI ${diStr})</b> aumenta discretamente o ruído quântico — ideal <b>4 mAs</b>`);
+            reasons.push(`<b>subexposição leve (${mas} mAs)</b> aumenta discretamente o ruído quântico — ideal <b>4 mAs</b>`);
           }
         }
         if (kvp < 100) {
@@ -1808,6 +1823,8 @@
       else tags.push(`<span class="ptag err">Tempo ${expTimeMs.toFixed(0)} ms (Borramento Cardíaco)</span>`);
 
       tags.push(expTagHtml);
+      if (curMa >= 500) tags.push(`<span class="ptag warn">Alto mA (${curMa} mA · Maior Desgaste do Filamento)</span>`);
+      if (focus === 'fine') tags.push('<span class="ptag warn">Foco Fino (0,6 mm · Limita mA ≤ 200 / Uso em Extremidades)</span>');
 
       if (receptor === 'wall' && sid >= 165) tags.push(`<span class="ptag ok">Mural ${sid} cm (Sem Cardiomegalia)</span>`);
       else if (receptor === 'wall' && sid < 165) tags.push(`<span class="ptag warn">DFoFi curta (${sid} cm) no Mural</span>`);
@@ -1822,16 +1839,16 @@
     if (fracMsgEl) {
       if (isGoldStandard) {
         if (isLatProj) {
-          fracMsgEl.innerHTML = `<b>Padrão Ouro Perfil Esquerdo (${fracDetectPct}%):</b> Lado esquerdo no mural (coração próximo ao detector) + braços elevados + <b>${kvp} kVp</b> + <b>${expTimeMs.toFixed(0)} ms (${mas} mAs · DI ${diStr})</b> demonstram espaços retroesternal e retrocardíaco, cúpulas diafragmáticas e seio costofrênico posterior!`;
+          fracMsgEl.innerHTML = `<b>Padrão Ouro Perfil Esquerdo (${fracDetectPct}%):</b> Lado esquerdo no mural (coração próximo ao detector) + braços elevados + <b>${kvp} kVp</b> + <b>${expTimeMs.toFixed(0)} ms (${mas} mAs)</b> demonstram espaços retroesternal e retrocardíaco, cúpulas diafragmáticas e seio costofrênico posterior!`;
         } else {
-          fracMsgEl.innerHTML = `<b>Padrão Ouro Tórax PA (${fracDetectPct}%):</b> 2ª inspiração (10–11 costelas), ${pathology === 'pneumonia' ? 'seios costofrênicos incluídos' : 'seios costofrênicos em "V" livres'}, mãos no quadril abduzindo escápulas, <b>${kvp} kVp</b> + <b>${expTimeMs.toFixed(0)} ms (${mas} mAs · DI ${diStr})</b> em <b>${curMa} mA</b> + <b>DFoFi ${sid} cm</b>!`;
+          fracMsgEl.innerHTML = `<b>Padrão Ouro Tórax PA (${fracDetectPct}%):</b> 2ª inspiração (10–11 costelas), ${pathology === 'pneumonia' ? 'seios costofrênicos incluídos' : 'seios costofrênicos em "V" livres'}, mãos no quadril abduzindo escápulas, <b>${kvp} kVp</b> + <b>${expTimeMs.toFixed(0)} ms (${mas} mAs)</b> em <b>${curMa} mA</b> + <b>DFoFi ${sid} cm</b>!`;
         }
       } else if (isExpRejection) {
         const rejDetail = reasons.length > 0
           ? reasons.join('; ')
           : (isOverExp
-            ? `<b>superexposição severa (${mas} mAs · DI ${diStr})</b> com saturação/queima da imagem e dose excessiva ao paciente (ALARA)`
-            : `<b>subexposição severa (${mas} mAs · DI ${diStr})</b> com ruído quântico (moteado) comprometendo o diagnóstico`);
+            ? `<b>superexposição severa (${mas} mAs)</b> com saturação/queima da imagem e dose excessiva ao paciente (ALARA)`
+            : `<b>subexposição severa (${mas} mAs)</b> com ruído quântico (moteado) comprometendo o diagnóstico`);
         fracMsgEl.innerHTML = `<b>Rejeição Técnica — Exame Não Diagnóstico (${fracDetectPct}%):</b> ${rejDetail}.`;
       } else {
         const ctxName = isLatProj ? 'Perfil Esquerdo' : (isSupine ? 'TÓRAX AP (DECÚBITO)' : 'Tórax PA');
@@ -1920,10 +1937,10 @@
         msg.className = 'di-msg hi';
         if (isOverExp) {
           msg.textContent = sid < 140 && mas >= 3.5
-            ? `Superexposição crítica pela Lei 1/d² em ${sid} cm (${mas} mAs · DI ${diStr}): violação ALARA; aumente DFoFi para 180 cm ou reduza o mAs.`
-            : `Superexposição crítica (${mas} mAs · DI ${diStr} · ${Math.round(relExpPct)}% do alvo): imagem queimada/saturada e dose excessiva (ALARA) — reduza para ${targetMas} mAs.`;
+            ? `Superexposição crítica pela Lei 1/d² em ${sid} cm (${mas} mAs): violação ALARA; aumente DFoFi para 180 cm ou reduza o mAs.`
+            : `Superexposição crítica (${mas} mAs · ${Math.round(relExpPct)}% do alvo): imagem queimada/saturada e dose excessiva (ALARA) — reduza para ${targetMas} mAs.`;
         } else {
-          msg.textContent = `Subexposição crítica (${mas} mAs · DI ${diStr} · ${Math.round(relExpPct)}% do alvo): ruído quântico extremo (moteado) — aumente para ${targetMas} mAs.`;
+          msg.textContent = `Subexposição crítica (${mas} mAs · ${Math.round(relExpPct)}% do alvo): ruído quântico extremo (moteado) — aumente para ${targetMas} mAs.`;
         }
       } else if (kvp < (isLatProj ? 110 : 100) || expTimeMs > maxTimeMs) {
         msg.className = 'di-msg hi';
@@ -1931,8 +1948,8 @@
       } else if (expSeverity === 'moderate' || expSeverity === 'mild') {
         msg.className = 'di-msg lo';
         msg.textContent = isOverExp
-          ? `${expSeverity === 'moderate' ? 'Superexposição moderada' : 'Dose levemente elevada'} (${mas} mAs · DI ${diStr}): fora do alvo ALARA — ajuste para ${targetMas} mAs.`
-          : `${expSeverity === 'moderate' ? 'Subexposição moderada' : 'Subexposição leve'} (${mas} mAs · DI ${diStr}): ruído quântico aumentado — ajuste para ${targetMas} mAs.`;
+          ? `${expSeverity === 'moderate' ? 'Superexposição moderada' : 'Dose levemente elevada'} (${mas} mAs): fora do alvo ALARA — ajuste para ${targetMas} mAs.`
+          : `${expSeverity === 'moderate' ? 'Subexposição moderada' : 'Subexposição leve'} (${mas} mAs): ruído quântico aumentado — ajuste para ${targetMas} mAs.`;
       } else if (absOff > 4.5) {
         msg.className = 'di-msg lo';
         msg.textContent = `${regShort} deslocado para a borda (offset = ${rcOffsetCm >= 0 ? '+' : ''}${rcOffsetCm.toFixed(1).replace('.', ',')} cm) com alongamento de ${elongation.toFixed(2).replace('.', ',')}×.`;
@@ -1941,7 +1958,7 @@
         msg.textContent = `Grade desligada: fótons vermelhos (Compton) geram névoa cinza (fog). Colimação ${colX}×${colZ} cm reduz área irradiada para ${Math.round(areaFrac * 100)}%.`;
       } else {
         msg.className = 'di-msg ok';
-        msg.textContent = `${regLabel} · ${curMa} mA × ${expTimeMs.toFixed(0)} ms = ${mas} mAs · DI ${diStr} · Colim. ${colX}×${colZ} cm · DFoFi ${sid} cm.`;
+        msg.textContent = `${regLabel} · ${curMa} mA × ${expTimeMs.toFixed(0)} ms = ${mas} mAs · Colim. ${colX}×${colZ} cm · DFoFi ${sid} cm.`;
       }
     }
 
